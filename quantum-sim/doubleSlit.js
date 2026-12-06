@@ -37,13 +37,16 @@ class DoubleSlitSimulation {
     this.fluidWire = null;
     this.fluidMaterial = null;
     this.fluidMaterialWire = null;
-    this.time = 0;
+    this.wavePhase = 0;
+    this.lastFrameTime = performance.now();
+    this.spawnAccumulator = 0;
     
     // Wave intensity curve lines (visualizing probability density)
     this.intensityCurveLine = null;
     
     // Simulation state
     this.particles = [];
+    this.particlePool = [];
     this.waveFronts = [];
     this.lastWaveFrontSpawnTime = 0;
     this.hitCount = 0;
@@ -218,34 +221,32 @@ class DoubleSlitSimulation {
   }
   
   buildFluidFloor() {
-    // Large horizontal plane representing wave propagation medium
-    const sizeX = 44.0;
+    // Horizontal plane spanning [-22, +20] flush with emitter and detector
+    const sizeX = 42.0;
     const sizeZ = 32.0;
     
-    // Subdivide geometry heavily to allow real 3D vertex deformation
-    const geom = new THREE.PlaneGeometry(sizeX, sizeZ, 160, 120);
+    // Subdivide geometry for smooth wave vertex displacement across desktop and mobile GPUs
+    const geom = new THREE.PlaneGeometry(sizeX, sizeZ, 128, 96);
     
     // CUSTOM GPU SHADER MATERIAL (Pixel-perfect fluid wave height displacement solver)
     this.fluidMaterial = new THREE.ShaderMaterial({
       uniforms: {
-        u_time: { value: 0.0 },
+        u_phase: { value: 0.0 },
         u_wavelength: { value: 532.0 },
         u_slitDist: { value: 4.5 },
         u_slitWidth: { value: 1.0 },
         u_observerOn: { value: 0.0 },
-        u_waveSpeed: { value: 15.0 },
         u_emitterPos: { value: new THREE.Vector2(-22.0, 0.0) },
         u_slit1Pos: { value: new THREE.Vector2(0.0, -2.25) },
         u_slit2Pos: { value: new THREE.Vector2(0.0, 2.25) },
         u_waveColor: { value: new THREE.Color(0x38bdf8) }
       },
       vertexShader: `
-        uniform float u_time;
+        uniform float u_phase;
         uniform float u_wavelength;
         uniform float u_slitDist;
         uniform float u_slitWidth;
         uniform float u_observerOn;
-        uniform float u_waveSpeed;
         uniform vec2 u_emitterPos;
         uniform vec2 u_slit1Pos;
         uniform vec2 u_slit2Pos;
@@ -254,23 +255,24 @@ class DoubleSlitSimulation {
         varying float vAmplitude;
         
         void main() {
-          // Local plane coordinates: position.x and position.y
-          vec2 p = position.xy;
+          // Plane centered at world x = -1.0, rotated -90 deg on X so plane y maps to -world Z
+          vec2 p = vec2(position.x - 1.0, position.y);
           
           float amp = 0.0;
           float lambda = u_wavelength / 40.0; // scale physical nm to 3D grid wavelength
           float k = 2.0 * 3.14159265 / lambda;
-          float t = u_time * u_waveSpeed;
+          float t = u_phase;
           
           if (p.x < 0.0) {
             // 1. Left of slits: spherical wave from emitter nozzle
             float r_emit = distance(p, u_emitterPos);
             amp = 1.0 * sin(k * r_emit - t) / sqrt(r_emit + 1.0);
             
-            // Attenuate near barrier edge
+            // Attenuate near barrier edge outside actual slit openings
             if (p.x > -1.0) {
-              bool inLeftSlit = abs(p.y - u_slit1Pos.y) < (u_slitWidth * 0.05 + 0.15);
-              bool inRightSlit = abs(p.y - u_slit2Pos.y) < (u_slitWidth * 0.05 + 0.15);
+              float halfAperture = u_slitWidth * 0.5;
+              bool inLeftSlit = abs(p.y - u_slit1Pos.y) <= halfAperture;
+              bool inRightSlit = abs(p.y - u_slit2Pos.y) <= halfAperture;
               if (!inLeftSlit && !inRightSlit) {
                 amp *= mix(1.0, 0.0, smoothstep(-1.0, 0.0, p.x));
               }
@@ -366,13 +368,13 @@ class DoubleSlitSimulation {
     // Create Solid Mesh
     this.fluidFloor = new THREE.Mesh(geom, this.fluidMaterial);
     this.fluidFloor.rotation.x = -Math.PI / 2; // lay flat horizontally
-    this.fluidFloor.position.y = -2.0; // position under center
+    this.fluidFloor.position.set(-1.0, -2.0, 0.0); // span [-22, +20]
     this.scene.add(this.fluidFloor);
     
     // Create Wireframe Mesh
     this.fluidWire = new THREE.Mesh(geom, this.fluidMaterialWire);
     this.fluidWire.rotation.x = -Math.PI / 2;
-    this.fluidWire.position.y = -1.98; // slightly offset to prevent z-fighting
+    this.fluidWire.position.set(-1.0, -1.98, 0.0); // slightly offset to prevent z-fighting
     this.scene.add(this.fluidWire);
     
     // Outline border
@@ -457,6 +459,7 @@ class DoubleSlitSimulation {
     // 2. Right Barrier Box (extends from slit2OuterZ to 16)
     const rightWidth = totalHalfWidth - slit2OuterZ;
     if (rightWidth > 0.05) {
+      this.barrierRight.visible = true;
       this.barrierRight.scale.set(1, 1, rightWidth);
       this.barrierRight.position.set(0, 0, totalHalfWidth - rightWidth / 2);
     } else {
@@ -624,16 +627,21 @@ class DoubleSlitSimulation {
     const d = this.slitDist * 0.1;
     const slitZ = Math.random() > 0.5 ? d / 2 : -d / 2;
     
-    // Localized particle Group reusing shared geometries & materials
-    const mesh = new THREE.Group();
-    const head = new THREE.Mesh(this.particleHeadGeom, this.particleHeadMat);
-    mesh.add(head);
-    
-    for (let j = 0; j < 4; j++) {
-      const trail = new THREE.Mesh(this.particleTrailGeoms[j], this.particleTrailMats[j]);
-      mesh.add(trail);
+    // Reuse pooled particle Group + shared geometries/materials to avoid allocation churn
+    let mesh = this.particlePool.pop();
+    if (!mesh) {
+      mesh = new THREE.Group();
+      const head = new THREE.Mesh(this.particleHeadGeom, this.particleHeadMat);
+      mesh.add(head);
+      for (let j = 0; j < 4; j++) {
+        const trail = new THREE.Mesh(this.particleTrailGeoms[j], this.particleTrailMats[j]);
+        mesh.add(trail);
+      }
     }
-    
+    mesh.position.set(-22, -1.5, 0);
+    for (let j = 1; j < mesh.children.length; j++) {
+      mesh.children[j].visible = false;
+    }
     this.scene.add(mesh);
     
     this.particles.push({
@@ -644,16 +652,16 @@ class DoubleSlitSimulation {
       slitZ: slitZ,
       targetZ: targetZ,
       targetY: targetY,
-      speed: 0.38, // particle travel speed
+      speed: 1.25, // fraction of chamber traversed per second (~0.8s flight)
       progress: 0.0,
       history: []
     });
   }
   
-  updateParticles() {
+  updateParticles(dt) {
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
-      p.progress += p.speed;
+      p.progress += p.speed * dt;
       
       let currentPos = new THREE.Vector3();
       
@@ -701,6 +709,7 @@ class DoubleSlitSimulation {
       // Hit collapse detection
       if (p.progress >= 1.0) {
         this.scene.remove(p.mesh);
+        this.particlePool.push(p.mesh);
         this.registerHit(p.targetZ, p.targetY);
         this.particles.splice(i, 1);
       }
@@ -780,6 +789,7 @@ class DoubleSlitSimulation {
     if (!this.container) return;
     const width = this.container.clientWidth;
     const height = this.container.clientHeight;
+    if (!width || !height) return;
     
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
@@ -788,28 +798,32 @@ class DoubleSlitSimulation {
   
   animate() {
     requestAnimationFrame(() => this.animate());
-    
-    if (!this.isPlaying) return;
-    
-    // Tick shader time uniform
-    this.time += 0.005; // base rate
-    if (this.fluidMaterial) {
-      this.fluidMaterial.uniforms.u_time.value = this.time;
-      this.fluidMaterial.uniforms.u_waveSpeed.value = this.waveSpeedVal;
+
+    const now = performance.now();
+    const dt = Math.min(0.1, Math.max(0.001, (now - this.lastFrameTime) / 1000));
+    this.lastFrameTime = now;
+
+    if (this.isPlaying) {
+      // Incremental phase avoids wave jumping when speed slider changes
+      this.wavePhase += dt * (this.waveSpeedVal * 0.45);
+      if (this.fluidMaterial) {
+        this.fluidMaterial.uniforms.u_phase.value = this.wavePhase;
+      }
+
+      // Accumulator supports up to 400 p/s regardless of monitor refresh rate
+      this.spawnAccumulator += dt * this.particleRate;
+      const toSpawn = Math.min(18, Math.floor(this.spawnAccumulator));
+      this.spawnAccumulator -= toSpawn;
+      for (let i = 0; i < toSpawn; i++) {
+        this.fireParticle();
+      }
+
+      this.updateParticles(dt);
+    } else {
+      this.spawnAccumulator = 0;
     }
-    
-    // Spawning particles
-    const now = Date.now();
-    const interval = 1000 / this.particleRate;
-    if (now - this.lastSpawnTime > interval) {
-      this.fireParticle();
-      this.lastSpawnTime = now;
-    }
-    
-    // Update physics
-    this.updateParticles();
-    
-    // Render Frame
+
+    // Keep camera orbit and scene renders active even when paused
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
   }

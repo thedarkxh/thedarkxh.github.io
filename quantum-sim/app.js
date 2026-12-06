@@ -36,29 +36,56 @@ document.addEventListener('DOMContentLoaded', () => {
     const time = new Date().toLocaleTimeString();
     const line = document.createElement('div');
     line.className = 'log-line';
-    
+
     if (category === 'success') {
       line.classList.add('text-success');
-      line.innerHTML = `[${time}] <span class="material-symbols-outlined" style="font-size:10px;vertical-align:middle;">check_circle</span> ${msg}`;
+      const icon = document.createElement('span');
+      icon.className = 'material-symbols-outlined';
+      icon.style.cssText = 'font-size:10px;vertical-align:middle;margin-right:4px;';
+      icon.textContent = 'check_circle';
+      line.appendChild(document.createTextNode(`[${time}] `));
+      line.appendChild(icon);
+      line.appendChild(document.createTextNode(msg));
     } else if (category === 'warning') {
       line.classList.add('text-warning');
-      line.innerHTML = `[${time}] <span class="material-symbols-outlined" style="font-size:10px;vertical-align:middle;">warning</span> ${msg}`;
+      const icon = document.createElement('span');
+      icon.className = 'material-symbols-outlined';
+      icon.style.cssText = 'font-size:10px;vertical-align:middle;margin-right:4px;';
+      icon.textContent = 'warning';
+      line.appendChild(document.createTextNode(`[${time}] `));
+      line.appendChild(icon);
+      line.appendChild(document.createTextNode(msg));
     } else {
       line.classList.add('text-dim');
-      line.innerHTML = `[${time}] ${msg}`;
+      line.textContent = `[${time}] ${msg}`;
     }
-    
+
     telemetryEl.appendChild(line);
+    while (telemetryEl.children.length > 60) {
+      telemetryEl.removeChild(telemetryEl.firstChild);
+    }
     telemetryEl.scrollTop = telemetryEl.scrollHeight;
   }
   
   // 3. Bind Sliders and Parameter Sync
-  function syncParameters() {
-    const wl = parseInt(sWavelength.value);
-    const sd = parseInt(sSlitDist.value);
-    const sw = parseInt(sSlitWidth.value);
-    const pr = parseInt(sParticleRate.value);
-    const ws = parseInt(sWaveSpeed.value);
+  function syncParameters(sourceId = null) {
+    const wl = parseInt(sWavelength.value, 10);
+    let sd = parseInt(sSlitDist.value, 10);
+    let sw = parseInt(sSlitWidth.value, 10);
+    const pr = parseInt(sParticleRate.value, 10);
+    const ws = parseInt(sWaveSpeed.value, 10);
+
+    // Prevent slits from overlapping into a single gap while computing double-slit optics
+    const minBarrierGap = 4;
+    if (sd < sw + minBarrierGap) {
+      if (sourceId === 'slider-slit-width') {
+        sw = Math.max(parseInt(sSlitWidth.min, 10), sd - minBarrierGap);
+        sSlitWidth.value = sw;
+      } else {
+        sd = Math.min(parseInt(sSlitDist.max, 10), sw + minBarrierGap);
+        sSlitDist.value = sd;
+      }
+    }
     
     // Update labels
     lWavelength.innerText = `${wl} nm`;
@@ -73,23 +100,23 @@ document.addEventListener('DOMContentLoaded', () => {
   
   // Sliders input listeners
   sWavelength.addEventListener('input', () => {
-    syncParameters();
+    syncParameters('slider-wavelength');
     logTelemetry(`Wavelength adjusted to ${sWavelength.value} nm (Spectrum: ${getSpectrumName(sWavelength.value)})`);
   });
   sSlitDist.addEventListener('input', () => {
-    syncParameters();
+    syncParameters('slider-slit-dist');
     logTelemetry(`Slit separation set to ${sSlitDist.value} μm`);
   });
   sSlitWidth.addEventListener('input', () => {
-    syncParameters();
+    syncParameters('slider-slit-width');
     logTelemetry(`Diffraction aperture slit width set to ${sSlitWidth.value} μm`);
   });
   sParticleRate.addEventListener('input', () => {
-    syncParameters();
+    syncParameters('slider-particle-rate');
     logTelemetry(`Quantum emitter flux: ${sParticleRate.value} particles/sec`);
   });
   sWaveSpeed.addEventListener('input', () => {
-    syncParameters();
+    syncParameters('slider-wave-speed');
     logTelemetry(`Wave phase velocity frequency set to ${(sWaveSpeed.value / 10).toFixed(2)} Hz`);
   });
   
@@ -148,6 +175,9 @@ document.addEventListener('DOMContentLoaded', () => {
   btnPlayPause.addEventListener('click', () => {
     const playing = !doubleSlitSim.isPlaying;
     doubleSlitSim.isPlaying = playing;
+    if (doubleSlitSim.controls) {
+      doubleSlitSim.controls.autoRotate = playing;
+    }
     
     const icon = document.getElementById('play-pause-icon');
     const lbl = document.getElementById('play-pause-lbl');
@@ -166,8 +196,9 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   
   // 6. Preset Laboratory Configurations
-  function applyPreset(presetName, config) {
+  function applyPreset(presetName, config, activeBtn = null) {
     document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
+    if (activeBtn) activeBtn.classList.add('active');
     
     sWavelength.value = config.wavelength;
     sSlitDist.value = config.slitDist;
@@ -186,7 +217,6 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   
   document.getElementById('preset-electron').addEventListener('click', (e) => {
-    e.target.closest('.preset-btn').classList.add('active');
     applyPreset('Electron Beam', {
       wavelength: 420,
       slitDist: 25,
@@ -194,11 +224,10 @@ document.addEventListener('DOMContentLoaded', () => {
       particleRate: 250,
       waveSpeed: 20,
       observer: false
-    });
+    }, e.currentTarget);
   });
   
   document.getElementById('preset-red-photon').addEventListener('click', (e) => {
-    e.target.closest('.preset-btn').classList.add('active');
     applyPreset('Red Photons (632.8nm)', {
       wavelength: 632,
       slitDist: 50,
@@ -206,11 +235,10 @@ document.addEventListener('DOMContentLoaded', () => {
       particleRate: 110,
       waveSpeed: 12,
       observer: false
-    });
+    }, e.currentTarget);
   });
   
   document.getElementById('preset-violet-photon').addEventListener('click', (e) => {
-    e.target.closest('.preset-btn').classList.add('active');
     applyPreset('Violet Photons (405nm)', {
       wavelength: 405,
       slitDist: 40,
@@ -218,11 +246,10 @@ document.addEventListener('DOMContentLoaded', () => {
       particleRate: 160,
       waveSpeed: 18,
       observer: false
-    });
+    }, e.currentTarget);
   });
   
   document.getElementById('preset-coherent-slit').addEventListener('click', (e) => {
-    e.target.closest('.preset-btn').classList.add('active');
     applyPreset('Coherent Slits', {
       wavelength: 510,
       slitDist: 35,
@@ -230,7 +257,7 @@ document.addEventListener('DOMContentLoaded', () => {
       particleRate: 120,
       waveSpeed: 15,
       observer: false
-    });
+    }, e.currentTarget);
   });
   
   // 7. Video Capture (Clean Presentation Grid) Mode
