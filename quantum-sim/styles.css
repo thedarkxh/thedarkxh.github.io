@@ -328,7 +328,8 @@ body {
 .info-metric {
   display: flex;
   justify-content: space-between;
-  width: 170px;
+  min-width: 215px;
+  gap: 14px;
   font-size: 11px;
 }
 
@@ -768,6 +769,7 @@ body {
   }
 
   .info-metric {
+    min-width: 0;
     width: auto;
     gap: 10px;
     font-size: 10px;
