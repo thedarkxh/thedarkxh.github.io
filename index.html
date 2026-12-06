@@ -255,9 +255,127 @@
 
             <div class="featured-research-container">
 
-                <!-- Flagship 1: Orbital Command -->
+                <!-- Flagship 1: MahaOS & mahac Compiler -->
                 <div class="featured-card">
-                    <div class="featured-badge"><i class="fas fa-satellite"></i> Flagship 01 • Aerospace & WebGL Simulation</div>
+                    <div class="featured-badge"><i class="fas fa-microchip"></i> Flagship 01 • Compilers &amp; Bare-Metal Systems</div>
+                    <div class="featured-title-row">
+                        <h3 class="featured-title">MahaOS &amp; mahac Compiler</h3>
+                        <span class="badge-tag" style="background: rgba(245, 158, 11, 0.15); color: #fbbf24; border-color: rgba(245, 158, 11, 0.3);">
+                            Bilingual (RU/EN) • Native ELF64 &amp; x86_64 Kernel
+                        </span>
+                    </div>
+                    <p style="color: var(--text-muted); font-size: 0.95rem; line-height: 1.7;">
+                        A zero-dependency pure-Python compiler (<code>mahac</code>) translating bilingual Russian and English <code>.maha</code> systems code directly into x86_64 machine opcodes and runnable <code>ELF64</code> executables, paired with a 64-bit bare-metal QEMU kernel and graphical desktop.
+                    </p>
+
+                    <!-- Architecture Schematic: MahaOS & mahac -->
+                    <div class="schematic-panel" style="border-color: rgba(245, 158, 11, 0.28);">
+                        <div class="schematic-header">
+                            <span><i class="fas fa-diagram-project" style="margin-right:6px;"></i>SYS-ARCH // MAHA-COMPILER-KERNEL</span>
+                            <span class="schematic-meta">
+                                <span>0 External Codegen Deps · ELF64 + ISO</span>
+                                <span class="schematic-swipe-hint">Swipe blueprint &harr;</span>
+                            </span>
+                        </div>
+                        <div class="schematic-viewport">
+                            <svg class="schematic-svg" viewBox="0 0 860 156" role="img" aria-label="MahaOS and mahac compiler to bare-metal kernel schematic">
+                                <defs>
+                                    <marker id="maha-arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b"/>
+                                    </marker>
+                                    <marker id="maha-arrow-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#a855f7"/>
+                                    </marker>
+                                    <marker id="maha-arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#06b6d4"/>
+                                    </marker>
+                                </defs>
+                                <rect x="12" y="18" width="178" height="74" rx="10" fill="#0d0b09" stroke="rgba(245,158,11,0.55)" stroke-width="1.4"/>
+                                <text x="26" y="38" fill="#f59e0b" font-family="Fira Code, monospace" font-size="9.5">01 // LEXER &amp; GRAMMAR</text>
+                                <text x="26" y="58" fill="#f5f5f4" font-family="Outfit, sans-serif" font-size="13" font-weight="600">Bilingual .maha AST</text>
+                                <text x="26" y="77" fill="#a8a29e" font-family="Fira Code, monospace" font-size="10">RU/EN Tokens · Pointers</text>
+                                <line x1="190" y1="55" x2="226" y2="55" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#maha-arrow-amber)"/>
+                                <text x="208" y="45" text-anchor="middle" fill="#fbbf24" font-family="Fira Code, monospace" font-size="8.5">AST</text>
+                                <rect x="232" y="18" width="178" height="74" rx="10" fill="#0d0b09" stroke="rgba(168,85,247,0.55)" stroke-width="1.4"/>
+                                <text x="246" y="38" fill="#a855f7" font-family="Fira Code, monospace" font-size="9.5">02 // CODEGEN &amp; ELF64</text>
+                                <text x="246" y="58" fill="#f5f5f4" font-family="Outfit, sans-serif" font-size="13" font-weight="600">x86_64 Opcode Emitter</text>
+                                <text x="246" y="77" fill="#a8a29e" font-family="Fira Code, monospace" font-size="10">Ehdr+Phdr · SysV ABI</text>
+                                <line x1="410" y1="55" x2="446" y2="55" stroke="#a855f7" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#maha-arrow-purple)"/>
+                                <text x="428" y="45" text-anchor="middle" fill="#c084fc" font-family="Fira Code, monospace" font-size="8.5">Boot</text>
+                                <rect x="452" y="18" width="178" height="74" rx="10" fill="#0d0b09" stroke="rgba(6,182,212,0.55)" stroke-width="1.4"/>
+                                <text x="466" y="38" fill="#06b6d4" font-family="Fira Code, monospace" font-size="9.5">03 // LONG MODE BOOT</text>
+                                <text x="466" y="58" fill="#f5f5f4" font-family="Outfit, sans-serif" font-size="13" font-weight="600">MBR &rarr; PML4 &rarr; Ring 0/3</text>
+                                <text x="466" y="77" fill="#a8a29e" font-family="Fira Code, monospace" font-size="10">GDT · LSTAR syscalls</text>
+                                <line x1="630" y1="55" x2="666" y2="55" stroke="#06b6d4" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#maha-arrow-cyan)"/>
+                                <text x="648" y="45" text-anchor="middle" fill="#22d3ee" font-family="Fira Code, monospace" font-size="8.5">LFB</text>
+                                <rect x="672" y="18" width="176" height="74" rx="10" fill="#0d0b09" stroke="rgba(16,185,129,0.55)" stroke-width="1.4"/>
+                                <text x="686" y="38" fill="#10b981" font-family="Fira Code, monospace" font-size="9.5">04 // BARE-METAL OS</text>
+                                <text x="686" y="58" fill="#f5f5f4" font-family="Outfit, sans-serif" font-size="13" font-weight="600">BGA GUI &amp; Drivers</text>
+                                <text x="686" y="77" fill="#a8a29e" font-family="Fira Code, monospace" font-size="10">ATA · PS/2 · RTL8139</text>
+                                <line x1="321" y1="92" x2="321" y2="112" stroke="rgba(168,85,247,0.45)" stroke-width="1.2"/>
+                                <line x1="541" y1="92" x2="541" y2="112" stroke="rgba(6,182,212,0.45)" stroke-width="1.2"/>
+                                <line x1="760" y1="92" x2="760" y2="112" stroke="rgba(16,185,129,0.45)" stroke-width="1.2"/>
+                                <rect x="12" y="112" width="836" height="30" rx="7" fill="rgba(245,158,11,0.08)" stroke="rgba(245,158,11,0.3)" stroke-width="1"/>
+                                <text x="26" y="131" fill="#fbbf24" font-family="Fira Code, monospace" font-size="10">BUS // SILICON TARGETS:</text>
+                                <text x="195" y="131" fill="#d6d3d1" font-family="Fira Code, monospace" font-size="10">Linux ELF64 Userland (660B Collatz) + El Torito Bootable ISO + 1024x768 Compositor</text>
+                            </svg>
+                        </div>
+                    </div>
+
+                    <div class="featured-deepdive-grid">
+                        <div class="deepdive-box">
+                            <h4><i class="fas fa-sitemap"></i> Bilingual Language &amp; Compiler</h4>
+                            <p>
+                                Implements a UTF-8 lexer, recursive-descent AST parser, and x86_64 machine-code generator supporting Russian (<code>фн</code>, <code>пусть</code>, <code>вызов</code>) and English syntax with <code>inb</code>/<code>outb</code>/<code>rdtsc</code> intrinsics and standalone <code>ELF64</code> packaging.
+                            </p>
+                        </div>
+                        <div class="deepdive-box">
+                            <h4><i class="fas fa-microchip"></i> Bootloader &amp; OS Subsystems</h4>
+                            <p>
+                                Boots from 16-bit Real Mode (<code>0x7C00</code>) to 64-bit Long Mode via 4-level paging. Kernel drivers cover COM1 UART, ATA PIO block I/O (<code>MAHAFS</code>), PS/2 mouse/keyboard, Bochs BGA <code>1024×768</code> windows, and Realtek <code>RTL8139</code> packets.
+                            </p>
+                        </div>
+                        <div class="deepdive-box">
+                            <h4><i class="fas fa-triangle-exclamation"></i> Scope &amp; Honest Boundaries</h4>
+                            <p>
+                                Verified executing standalone Linux <code>ELF64</code> binaries and QEMU disk/ISO boots. In-kernel browser/Tor tabs are self-contained UI and loopback syscall prototypes rather than ports of upstream Gecko or Tor C codebases.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="attribution-box">
+                        <strong><i class="fas fa-code-branch"></i> Engineering Attribution:</strong> Samar Aditya architected the bilingual <code>.maha</code> syntax, compiler pipeline, physical memory layout, and QEMU test gates; AI coding agents accelerated opcode coverage, kernel UI layout, and driver iteration.
+                    </div>
+
+                    <!-- Evidence & Benchmark Table -->
+                    <div style="background: rgba(0,0,0,0.35); border: 1px solid var(--glass-border); border-radius: 12px; padding: 14px 18px; margin-top: 14px; font-family: var(--font-mono); font-size: 0.82rem;">
+                        <div style="color: var(--accent-primary); font-weight: 600; margin-bottom: 8px;"><i class="fas fa-microscope"></i> Compiler &amp; Kernel Specifications</div>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px;">
+                            <div><span style="color: var(--text-dim);">Codegen Backend:</span> <strong style="color:#10b981;">Pure Python (0 Deps)</strong></div>
+                            <div><span style="color: var(--text-dim);">Minimal ELF64:</span> <strong style="color:#fff;">296 B – 660 B</strong></div>
+                            <div><span style="color: var(--text-dim);">Kernel Binary:</span> <strong style="color:#fff;">~210 KB (.maha)</strong></div>
+                            <div><span style="color: var(--text-dim);">Framebuffer:</span> <strong style="color:#10b981;">BGA 1024×768×32bpp</strong></div>
+                            <div><span style="color: var(--text-dim);">Boot Formats:</span> <strong style="color:#fff;">Raw Disk + ISO</strong></div>
+                            <div><span style="color: var(--text-dim);">NIC Driver:</span> <strong style="color:#fff;">RTL8139 PCI (ARP/ICMP)</strong></div>
+                        </div>
+                    </div>
+
+                    <div class="action-button-group">
+                        <a href="https://github.com/thedarkxh/MahaOS/releases" target="_blank" class="btn-primary">
+                            <span>Download Alpha ISO &amp; ELFs</span> <i class="fas fa-download"></i>
+                        </a>
+                        <a href="https://github.com/thedarkxh/MahaOS" target="_blank" class="btn-secondary">
+                            <i class="fab fa-github"></i> <span>Repository &amp; Docs</span>
+                        </a>
+                        <button class="btn-secondary" onclick="openProjectModal('mahaos')">
+                            <i class="fas fa-file-lines"></i> <span>Technical Report</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Flagship 2: Orbital Command -->
+                <div class="featured-card">
+                    <div class="featured-badge"><i class="fas fa-satellite"></i> Flagship 02 • Aerospace &amp; WebGL Simulation</div>
                     <div class="featured-title-row">
                         <h3 class="featured-title">Orbital Command 3D</h3>
                         <span class="badge-tag" style="background: rgba(16, 185, 129, 0.15); color: #34d399; border-color: rgba(16, 185, 129, 0.3);">
@@ -368,124 +486,6 @@
                             <i class="fab fa-github"></i> <span>Repository</span>
                         </a>
                         <button class="btn-secondary" onclick="openProjectModal('orbital')">
-                            <i class="fas fa-file-lines"></i> <span>Technical Report</span>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Flagship 2: Math Logic Solver -->
-                <div class="featured-card">
-                    <div class="featured-badge"><i class="fas fa-square-root-variable"></i> Flagship 02 • Symbolic CAS & Calculus</div>
-                    <div class="featured-title-row">
-                        <h3 class="featured-title">Math Logic Engine</h3>
-                        <span class="badge-tag" style="background: rgba(168, 85, 247, 0.15); color: #c084fc; border-color: rgba(168, 85, 247, 0.3);">
-                            JEE & EJU Symbolic Derivations
-                        </span>
-                    </div>
-                    <p style="color: var(--text-muted); font-size: 0.95rem; line-height: 1.7;">
-                        A rule-based Computer Algebra System (CAS) engineered to parse, differentiate, integrate, and verify step-by-step calculus proofs for competitive engineering entrance syllabi.
-                    </p>
-
-                    <!-- Architecture Schematic: Math Logic Engine -->
-                    <div class="schematic-panel" style="border-color: rgba(168, 85, 247, 0.28);">
-                        <div class="schematic-header" style="background: rgba(168, 85, 247, 0.07); color: #c084fc;">
-                            <span><i class="fas fa-diagram-project" style="margin-right:6px;"></i>SYS-ARCH // CAS-SYMBOLIC-PIPELINE</span>
-                            <span class="schematic-meta">
-                                <span>120 Integrals · 94.2%</span>
-                                <span class="schematic-swipe-hint">Swipe blueprint &harr;</span>
-                            </span>
-                        </div>
-                        <div class="schematic-viewport">
-                            <svg class="schematic-svg" viewBox="0 0 860 156" role="img" aria-label="Math Logic Engine symbolic CAS pipeline schematic">
-                                <defs>
-                                    <marker id="mle-arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b"/>
-                                    </marker>
-                                    <marker id="mle-arrow-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#a855f7"/>
-                                    </marker>
-                                    <marker id="mle-arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#06b6d4"/>
-                                    </marker>
-                                </defs>
-                                <rect x="12" y="18" width="178" height="74" rx="10" fill="#0d0b09" stroke="rgba(245,158,11,0.55)" stroke-width="1.4"/>
-                                <text x="26" y="38" fill="#f59e0b" font-family="Fira Code, monospace" font-size="9.5">01 // LEXER</text>
-                                <text x="26" y="58" fill="#f5f5f4" font-family="Outfit, sans-serif" font-size="13" font-weight="600">Infix Tokenization</text>
-                                <text x="26" y="77" fill="#a8a29e" font-family="Fira Code, monospace" font-size="10">Implicit Mul · Fn</text>
-                                <line x1="190" y1="55" x2="226" y2="55" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#mle-arrow-amber)"/>
-                                <text x="208" y="45" text-anchor="middle" fill="#fbbf24" font-family="Fira Code, monospace" font-size="8.5">RPN</text>
-                                <rect x="232" y="18" width="178" height="74" rx="10" fill="#0d0b09" stroke="rgba(168,85,247,0.55)" stroke-width="1.4"/>
-                                <text x="246" y="38" fill="#a855f7" font-family="Fira Code, monospace" font-size="9.5">02 // PARSER</text>
-                                <text x="246" y="58" fill="#f5f5f4" font-family="Outfit, sans-serif" font-size="13" font-weight="600">Canonical AST Graph</text>
-                                <text x="246" y="77" fill="#a8a29e" font-family="Fira Code, monospace" font-size="10">Shunting-Yard Nodes</text>
-                                <line x1="410" y1="55" x2="446" y2="55" stroke="#a855f7" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#mle-arrow-purple)"/>
-                                <text x="428" y="45" text-anchor="middle" fill="#c084fc" font-family="Fira Code, monospace" font-size="8.5">AST</text>
-                                <rect x="452" y="18" width="178" height="74" rx="10" fill="#0d0b09" stroke="rgba(6,182,212,0.55)" stroke-width="1.4"/>
-                                <text x="466" y="38" fill="#06b6d4" font-family="Fira Code, monospace" font-size="9.5">03 // SOLVER KERNEL</text>
-                                <text x="466" y="58" fill="#f5f5f4" font-family="Outfit, sans-serif" font-size="13" font-weight="600">LIATE &amp; Substitution</text>
-                                <text x="466" y="77" fill="#a8a29e" font-family="Fira Code, monospace" font-size="10">Parts · Partial Frac</text>
-                                <line x1="630" y1="55" x2="666" y2="55" stroke="#06b6d4" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#mle-arrow-cyan)"/>
-                                <text x="648" y="45" text-anchor="middle" fill="#22d3ee" font-family="Fira Code, monospace" font-size="8.5">Trace</text>
-                                <rect x="672" y="18" width="176" height="74" rx="10" fill="#0d0b09" stroke="rgba(16,185,129,0.55)" stroke-width="1.4"/>
-                                <text x="686" y="38" fill="#10b981" font-family="Fira Code, monospace" font-size="9.5">04 // VERIFIER</text>
-                                <text x="686" y="58" fill="#f5f5f4" font-family="Outfit, sans-serif" font-size="13" font-weight="600">Liouville &amp; LaTeX UI</text>
-                                <text x="686" y="77" fill="#a8a29e" font-family="Fira Code, monospace" font-size="10">Proof Steps · &lt;35ms</text>
-                                <line x1="321" y1="92" x2="321" y2="112" stroke="rgba(168,85,247,0.45)" stroke-width="1.2"/>
-                                <line x1="541" y1="92" x2="541" y2="112" stroke="rgba(6,182,212,0.45)" stroke-width="1.2"/>
-                                <line x1="760" y1="92" x2="760" y2="112" stroke="rgba(16,185,129,0.45)" stroke-width="1.2"/>
-                                <rect x="12" y="112" width="836" height="30" rx="7" fill="rgba(168,85,247,0.08)" stroke="rgba(168,85,247,0.3)" stroke-width="1"/>
-                                <text x="26" y="131" fill="#c084fc" font-family="Fira Code, monospace" font-size="10">BUS // LIOUVILLE GUARD:</text>
-                                <text x="195" y="131" fill="#d6d3d1" font-family="Fira Code, monospace" font-size="10">Non-elementary Detection (e^(-x^2), sin(x)/x) &rarr; Algebraic Flag vs False Closed-Form</text>
-                            </svg>
-                        </div>
-                    </div>
-
-                    <div class="featured-deepdive-grid">
-                        <div class="deepdive-box">
-                            <h4><i class="fas fa-sitemap"></i> AST Expression Grammar</h4>
-                            <p>
-                                Converts infix mathematical strings into an immutable Abstract Syntax Tree (AST). Implements recursive descent tokenization, operator precedence hierarchies, and algebraic rewrite passes for trigonometric and exponential transformations.
-                            </p>
-                        </div>
-                        <div class="deepdive-box">
-                            <h4><i class="fas fa-calculator"></i> Calculus Rewrite Pipeline</h4>
-                            <p>
-                                Evaluates symbolic product, quotient, and chain rules. Implements LIATE heuristic integration by parts ($\int u\,dv = uv - \int v\,du$), symbolic u-substitution, and intermediate algebraic simplification passes to emit LaTeX derivation transcripts.
-                            </p>
-                        </div>
-                        <div class="deepdive-box">
-                            <h4><i class="fas fa-triangle-exclamation"></i> Failure Boundary Analysis</h4>
-                            <p>
-                                Explicitly detects non-elementary integrals governed by Liouville's principle ($\int e^{-x^2} dx$, $\int \frac{\sin x}{x} dx$), outputting formal boundary warnings rather than divergence errors. Enforces real-domain branch cut protections.
-                            </p>
-                        </div>
-                    </div>
-
-                    <div class="attribution-box">
-                        <strong><i class="fas fa-code-branch"></i> Engineering Attribution:</strong> Samar Aditya formulated the AST grammar rules, calculus transformation heuristics, and JEE/EJU test benchmark suite; AI tooling generated parser boilerplate patterns and Streamlit proof-explorer UI.
-                    </div>
-
-                    <!-- Evidence & Benchmark Table -->
-                    <div style="background: rgba(0,0,0,0.35); border: 1px solid var(--glass-border); border-radius: 12px; padding: 14px 18px; margin-top: 14px; font-family: var(--font-mono); font-size: 0.82rem;">
-                        <div style="color: var(--accent-purple); font-weight: 600; margin-bottom: 8px;"><i class="fas fa-microscope"></i> Empirical Benchmark & Proof Verification</div>
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px;">
-                            <div><span style="color: var(--text-dim);">Grammar Depth:</span> <strong style="color:#fff;">24 AST Levels</strong></div>
-                            <div><span style="color: var(--text-dim);">Benchmark Suite:</span> <strong style="color:#fff;">120 JEE/EJU Integrals</strong></div>
-                            <div><span style="color: var(--text-dim);">CAS Pass Rate:</span> <strong style="color:#10b981;">94.2% Exact Match</strong></div>
-                            <div><span style="color: var(--text-dim);">Step Proof Time:</span> <strong style="color:#fff;">&lt; 35 ms / derivation</strong></div>
-                            <div><span style="color: var(--text-dim);">Non-Elementary:</span> <strong style="color:#10b981;">Liouville Class Flag</strong></div>
-                            <div><span style="color: var(--text-dim);">Output Format:</span> <strong style="color:#fff;">Step-by-step LaTeX</strong></div>
-                        </div>
-                    </div>
-
-                    <div class="action-button-group">
-                        <a href="https://samar-math-logic.streamlit.app/" target="_blank" class="btn-primary">
-                            <span>Launch Streamlit CAS</span> <i class="fas fa-external-link-alt"></i>
-                        </a>
-                        <a href="https://github.com/thedarkxh/math-logic-engine" target="_blank" class="btn-secondary">
-                            <i class="fab fa-github"></i> <span>Repository</span>
-                        </a>
-                        <button class="btn-secondary" onclick="openProjectModal('mathlogic')">
                             <i class="fas fa-file-lines"></i> <span>Technical Report</span>
                         </button>
                     </div>
@@ -741,23 +741,23 @@
             <!-- Grid -->
             <div class="projects-grid" id="projects-container">
 
-                <!-- MahaOS & mahac -->
-                <div class="glass-card project-card" data-cat="systems" data-title="mahaos mahac compiler x86_64 elf64 bare metal kernel bootloader qemu" onclick="openProjectModal('mahaos')">
+                <!-- Math Logic Engine (Demoted cleanly to Lab Prototype) -->
+                <div class="glass-card project-card" data-cat="web" data-title="math logic engine sympy streamlit python symbolic calculus" onclick="openProjectModal('mathlogic')">
                     <div>
                         <div class="p-header">
-                            <div class="p-icon"><i class="fas fa-microchip"></i></div>
-                            <span class="p-type">OS Kernel &amp; Compiler</span>
+                            <div class="p-icon"><i class="fas fa-square-root-variable"></i></div>
+                            <span class="p-type">Symbolic Explorer</span>
                         </div>
-                        <h3 class="p-title">MahaOS &amp; mahac Compiler</h3>
-                        <p class="p-desc">Zero-dependency Python compiler emitting x86_64 machine code &amp; ELF64 binaries from bilingual (.maha) syntax, plus a 64-bit QEMU desktop kernel (BGA LFB, ATA, RTL8139).</p>
+                        <h3 class="p-title">Math Logic Engine</h3>
+                        <p class="p-desc">Python + <code>SymPy</code> + <code>Streamlit</code> calculus explorer computing symbolic derivatives, indefinite integrals, polynomial roots, and <code>Matplotlib</code> plots.</p>
                     </div>
                     <div class="p-footer">
                         <div class="p-tags">
-                            <span class="badge-tag">Python Compiler</span>
-                            <span class="badge-tag">ELF64</span>
-                            <span class="badge-tag">QEMU x86_64</span>
+                            <span class="badge-tag">Python</span>
+                            <span class="badge-tag">SymPy</span>
+                            <span class="badge-tag">Streamlit</span>
                         </div>
-                        <a href="https://github.com/thedarkxh/MahaOS" target="_blank" class="repo-link-btn" onclick="event.stopPropagation()">
+                        <a href="https://github.com/thedarkxh/math-logic-engine" target="_blank" class="repo-link-btn" onclick="event.stopPropagation()">
                             <span>GitHub</span> <i class="fab fa-github"></i>
                         </a>
                     </div>

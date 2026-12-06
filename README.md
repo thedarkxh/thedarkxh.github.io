@@ -11,19 +11,18 @@
 
 ## 🔬 Featured Research & Engineering (Flagship Systems)
 
-### 1. [Orbital Command 3D](https://thedarkxh.github.io/orbital-command/) — *Real-Time Ephemeris & 3D WebGL Engine*
+### 1. [MahaOS & `mahac`](https://github.com/thedarkxh/MahaOS) — *Bilingual Systems Compiler & Bare-Metal x86_64 Kernel*
+* **Core Problem:** Compiling a custom systems language into standalone Linux `ELF64` binaries and bare-metal OS kernels without GCC, Clang, or LLVM.
+* **Architecture:** Pure-Python lexer, recursive-descent AST parser, direct x86_64 opcode emitter, and `ELF64` packager (`compiler/`), booting via a 2-stage Real-Mode → 64-bit Long-Mode loader into a BGA `1024×768` compositor and QEMU test harness.
+* **Technical Whitepaper:** [`docs/MAHAOS_TECHNICAL_REPORT.md`](docs/MAHAOS_TECHNICAL_REPORT.md)
+* **Stack:** Python, `.maha` (Russian/English), x86_64 Assembly, `ELF64`, QEMU.
+
+### 2. [Orbital Command 3D](https://thedarkxh.github.io/orbital-command/) — *Real-Time Ephemeris & 3D WebGL Engine*
 * **Core Problem:** Propagating 10,500+ NORAD Two-Line Elements (TLEs) and computing ground-station pass windows interactively in a standard browser environment.
 * **Physics & Math:** Runs SGP4 analytical perturbation propagation via `satellite.js` over `stations.txt`, converting ECI coordinates via GMST into geodetic latitude/longitude/altitude and topocentric azimuth/elevation pass predictions.
 * **Architecture:** Built with React, Vite, and `react-globe.gl` / Three.js using memoized shared satellite geometries/materials, Starlink constellation filtering, IP/Browser geolocation fallback, and ArcGIS footprint imagery.
 * **Technical Whitepaper:** [`docs/ORBITAL_COMMAND_TECHNICAL_REPORT.md`](docs/ORBITAL_COMMAND_TECHNICAL_REPORT.md)
 * **Stack:** React, Vite, WebGL, Three.js (`react-globe.gl`), `satellite.js`.
-
-### 2. [Math Logic Engine](https://samar-math-logic.streamlit.app/) — *Symbolic Calculus & AST Transformation CAS*
-* **Core Problem:** Generating step-by-step symbolic derivation transcripts for competitive engineering calculus (JEE Advanced & EJU) rather than black-box numeric answers.
-* **Architecture:** Recursive descent lexer/parser generates an immutable Abstract Syntax Tree (AST); pattern-matching rewrite rules execute differentiation and integration by parts (LIATE heuristic) with algebraic simplification passes.
-* **Edge Cases & Failure Analysis:** Explicitly handles non-elementary integrals (Liouville's theorem) with domain boundary warnings.
-* **Technical Whitepaper:** [`docs/MATH_LOGIC_ENGINE_TECHNICAL_REPORT.md`](docs/MATH_LOGIC_ENGINE_TECHNICAL_REPORT.md)
-* **Stack:** Python, Symbolic AST Grammar, LaTeX Rendering, Streamlit.
 
 ### 3. [Quantum Wave Simulation Suite](https://thedarkxh.github.io/quantum-sim/) — *Wave-Particle Duality & Interference*
 * **Core Problem:** Real-time 3D visualization of coherent two-slit wave interference, observer-induced decoherence, and discrete particle impact accumulation.

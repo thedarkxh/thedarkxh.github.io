@@ -385,7 +385,7 @@ function updateScorecardDisplay() {
 const projectModalData = {
     orbital: {
         title: "Orbital Command 3D: Ephemeris Tracking & Pass Prediction",
-        badge: "FLAGSHIP 01 • AEROSPACE & WEBGL SIMULATION",
+        badge: "FLAGSHIP 02 • AEROSPACE & WEBGL SIMULATION",
         desc: `
             <strong>Problem:</strong> Propagating 10,500+ NORAD Two-Line Element (TLE) satellites and scanning 24-hour overhead pass windows interactively in client-side web browsers.<br><br>
             <strong>Physics & Orbital Mechanics:</strong> Ingests Two-Line Elements (TLE) from <code>stations.txt</code> (10,594 entries). Uses <code>satellite.js</code> analytical SGP4 propagation to solve Kepler's equation ($M = E - e\\sin E$) and transform coordinates across reference frames: <em>ECI &rarr; ECEF (via GMST) &rarr; Geodetic (lat/lng/alt)</em> and topocentric look angles (azimuth/elevation).<br><br>
@@ -398,17 +398,13 @@ const projectModalData = {
         github: "https://github.com/thedarkxh/thedarkxh.github.io/tree/main/orbital-command"
     },
     mathlogic: {
-        title: "Math Logic Engine: Symbolic Calculus & AST Rewriting",
-        badge: "FLAGSHIP 02 • SYMBOLIC CAS & COMPUTER ALGEBRA",
+        title: "Math Logic Engine: SymPy & Streamlit Calculus Explorer",
+        badge: "COMPUTATIONAL MATH • PYTHON & SYMPY",
         desc: `
-            <strong>Problem:</strong> Automated black-box solvers give final answers without transparent mathematical proofs needed for JEE Advanced and EJU preparation.<br><br>
-            <strong>AST Architecture:</strong> Parses infix strings into an immutable Abstract Syntax Tree (AST). Implements recursive descent tokenization, operator precedence hierarchies, and algebraic rewrite passes for trigonometric and exponential transformations.<br><br>
-            <strong>Calculus Rewrite Engine:</strong> Applies formal product, quotient, and chain rules. Implements LIATE heuristic integration by parts ($\\int u\\,dv = uv - \\int v\\,du$) and symbolic u-substitution, performing canonical algebraic simplifications to emit step-by-step LaTeX derivation transcripts.<br><br>
-            <strong>Engineering Attribution:</strong> Samar Aditya formulated the AST grammar rules, calculus transformation heuristics, and JEE/EJU test benchmark suite; AI tooling generated parser boilerplate patterns and Streamlit proof-explorer UI.<br><br>
-            <strong>Failure Analysis:</strong> Explicitly catches non-elementary integrals governed by Liouville's principle ($\\int e^{-x^2} dx$, $\\int \\frac{\\sin x}{x} dx$), outputting formal boundary warnings rather than divergence errors.
+            <strong>Overview:</strong> Interactive 81-line Python web utility (<code>app.py</code>) built with <code>SymPy</code>, <code>NumPy</code>, <code>Matplotlib</code>, and <code>Streamlit</code> for JEE/EJU symbolic calculus exploration.<br><br>
+            <strong>Capabilities:</strong> Parses Python-syntax expressions via <code>sympy.sympify</code>, computes first derivatives (<code>sp.diff</code>), indefinite integrals (<code>sp.integrate</code>), real polynomial roots (<code>sp.solve</code>), renders LaTeX output, and plots real-valued curves.
         `,
-        tags: ["Symbolic AST", "Calculus CAS", "LIATE Heuristics", "LaTeX Derivation", "Streamlit"],
-        link: "https://samar-math-logic.streamlit.app/",
+        tags: ["Python", "SymPy", "Streamlit", "Matplotlib", "LaTeX"],
         github: "https://github.com/thedarkxh/math-logic-engine"
     },
     quantum: {
@@ -469,12 +465,13 @@ const projectModalData = {
     },
     mahaos: {
         title: "MahaOS & mahac Native ELF64 Compiler",
-        badge: "OS KERNEL • ZERO-DEPENDENCY COMPILER",
+        badge: "FLAGSHIP 01 • COMPILERS & BARE-METAL OS",
         desc: `
             <strong>Compiler Stack (<code>compiler/</code>):</strong> Pure-Python lexer, recursive-descent AST parser, direct x86_64 machine-code generator, and ELF64 <code>PT_LOAD</code> executable builder supporting bilingual Russian (<code>фн</code>, <code>пусть</code>, <code>вызов</code>) and English syntax plus direct port I/O intrinsics (<code>inb</code>/<code>outb</code>/<code>rdtsc</code>).<br><br>
             <strong>Bare-Metal Kernel (<code>boot/</code> + <code>kernel/kernel.maha</code>):</strong> Two-stage Real Mode &rarr; 64-bit Long Mode bootloader, COM1 UART serial console, ATA PIO disk I/O + simple LBA filesystem (<code>MAHAFS</code>), Realtek RTL8139 PCI NIC driver (ARP/IPv4/ICMP/UDP), Bochs BGA 1024&times;768x32bpp GUI compositor, and QEMU verification harnesses.
         `,
         tags: ["Python Compiler", "ELF64", "x86_64 Long Mode", "BGA Framebuffer", "QEMU"],
+        link: "https://github.com/thedarkxh/MahaOS/releases",
         github: "https://github.com/thedarkxh/MahaOS"
     },
     allenapp: {
