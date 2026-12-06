@@ -1,299 +1,212 @@
+/**
+ * @fileoverview Application controller for the redesigned Quantum Wave Simulation Suite.
+ */
 document.addEventListener('DOMContentLoaded', () => {
-  // 1. Initialize Double-Slit Simulation
-  const doubleSlitSim = new DoubleSlitSimulation('double-slit-3d-container');
-  
-  // 2. DOM Elements Cache
-  const clockEl = document.getElementById('cockpit-clock');
-  const telemetryEl = document.getElementById('telemetry-log');
-  
-  // Controls
-  const sWavelength = document.getElementById('slider-wavelength');
-  const sSlitDist = document.getElementById('slider-slit-dist');
-  const sSlitWidth = document.getElementById('slider-slit-width');
-  const sParticleRate = document.getElementById('slider-particle-rate');
-  const sWaveSpeed = document.getElementById('slider-wave-speed');
-  
-  // Labels
-  const lWavelength = document.getElementById('lbl-wavelength');
-  const lSlitDist = document.getElementById('lbl-slit-dist');
-  const lSlitWidth = document.getElementById('lbl-slit-width');
-  const lParticleRate = document.getElementById('lbl-particle-rate');
-  const lWaveSpeed = document.getElementById('lbl-wave-speed');
-  
-  // Buttons
-  const btnPlayPause = document.getElementById('btn-play-pause');
-  const btnToggleObserver = document.getElementById('btn-toggle-observer');
-  const btnClearDetector = document.getElementById('btn-clear-detector');
-  
-  // Badges / Metrics
-  const slitModeIndicator = document.getElementById('slit-mode-indicator');
-  const valFringePct = document.getElementById('val-fringe-pct');
-  const valHitCount = document.getElementById('val-hit-count');
-  const stateText = document.getElementById('state-text');
-  
-  // Telemetry logger
-  function logTelemetry(msg, category = 'info') {
-    const time = new Date().toLocaleTimeString();
+  'use strict';
+
+  const physics = new QuantumPhysicsModel();
+  const scopeCanvas = document.getElementById('born-scope-canvas');
+  const scope = new BornScopeRenderer(scopeCanvas, physics);
+
+  const elClock = document.getElementById('cockpit-clock');
+  const elHits = document.getElementById('val-hit-count');
+  const elConv = document.getElementById('val-fringe-pct');
+  const elState = document.getElementById('state-text');
+  const elModeBadge = document.getElementById('slit-mode-indicator');
+  const elLog = document.getElementById('telemetry-log');
+
+  const sWave = document.getElementById('slider-wavelength');
+  const sDist = document.getElementById('slider-slit-dist');
+  const sWidth = document.getElementById('slider-slit-width');
+  const sRate = document.getElementById('slider-particle-rate');
+  const sSpeed = document.getElementById('slider-wave-speed');
+
+  const lWave = document.getElementById('lbl-wavelength');
+  const lDist = document.getElementById('lbl-slit-dist');
+  const lWidth = document.getElementById('lbl-slit-width');
+  const lRate = document.getElementById('lbl-particle-rate');
+  const lSpeed = document.getElementById('lbl-wave-speed');
+
+  const btnObserver = document.getElementById('btn-toggle-observer');
+  const btnClear = document.getElementById('btn-clear-detector');
+  const btnResetCam = document.getElementById('btn-reset-cam');
+  const btnPlay = document.getElementById('btn-play-pause');
+  const btnCapture = document.getElementById('btn-toggle-capture');
+  const btnRestore = document.getElementById('btn-restore-ui');
+  const container = document.querySelector('.cockpit-container');
+
+  function log(msg, level = 'info') {
     const line = document.createElement('div');
-    line.className = 'log-line';
-
-    if (category === 'success') {
-      line.classList.add('text-success');
-      const icon = document.createElement('span');
-      icon.className = 'material-symbols-outlined';
-      icon.style.cssText = 'font-size:10px;vertical-align:middle;margin-right:4px;';
-      icon.textContent = 'check_circle';
-      line.appendChild(document.createTextNode(`[${time}] `));
-      line.appendChild(icon);
-      line.appendChild(document.createTextNode(msg));
-    } else if (category === 'warning') {
-      line.classList.add('text-warning');
-      const icon = document.createElement('span');
-      icon.className = 'material-symbols-outlined';
-      icon.style.cssText = 'font-size:10px;vertical-align:middle;margin-right:4px;';
-      icon.textContent = 'warning';
-      line.appendChild(document.createTextNode(`[${time}] `));
-      line.appendChild(icon);
-      line.appendChild(document.createTextNode(msg));
-    } else {
-      line.classList.add('text-dim');
-      line.textContent = `[${time}] ${msg}`;
-    }
-
-    telemetryEl.appendChild(line);
-    while (telemetryEl.children.length > 60) {
-      telemetryEl.removeChild(telemetryEl.firstChild);
-    }
-    telemetryEl.scrollTop = telemetryEl.scrollHeight;
+    line.className = `log-line ${level === 'warn' ? 'text-warning' : level === 'ok' ? 'text-success' : 'text-dim'}`;
+    const time = new Date().toTimeString().split(' ')[0];
+    line.textContent = `[${time}] ${msg}`;
+    elLog.appendChild(line);
+    while (elLog.children.length > 50) elLog.removeChild(elLog.firstChild);
+    elLog.scrollTop = elLog.scrollHeight;
   }
-  
-  // 3. Bind Sliders and Parameter Sync
-  function syncParameters(sourceId = null) {
-    const wl = parseInt(sWavelength.value, 10);
-    let sd = parseInt(sSlitDist.value, 10);
-    let sw = parseInt(sSlitWidth.value, 10);
-    const pr = parseInt(sParticleRate.value, 10);
-    const ws = parseInt(sWaveSpeed.value, 10);
 
-    // Prevent slits from overlapping into a single gap while computing double-slit optics
-    const minBarrierGap = 4;
-    if (sd < sw + minBarrierGap) {
-      if (sourceId === 'slider-slit-width') {
-        sw = Math.max(parseInt(sSlitWidth.min, 10), sd - minBarrierGap);
-        sSlitWidth.value = sw;
-      } else {
-        sd = Math.min(parseInt(sSlitDist.max, 10), sw + minBarrierGap);
-        sSlitDist.value = sd;
+  let scopeDirty = true;
+  const chamber = new QuantumChamberScene(
+    document.getElementById('double-slit-3d-container'),
+    physics,
+    {
+      onHit(total) {
+        elHits.textContent = total.toLocaleString();
+        const pct = Math.min(100, Math.floor((total / 1500) * 100));
+        elConv.textContent = `${pct}%`;
+        scopeDirty = true;
       }
     }
-    
-    // Update labels
-    lWavelength.innerText = `${wl} nm`;
-    lSlitDist.innerText = `${sd} μm`;
-    lSlitWidth.innerText = `${sw} μm`;
-    lParticleRate.innerText = `${pr} p/s`;
-    lWaveSpeed.innerText = `${(ws / 10).toFixed(2)} Hz`;
-    
-    // Update simulation core
-    doubleSlitSim.updateParams(wl, sd, sw, pr, ws);
+  );
+
+  // Throttle 2D scope redraw cleanly to animation ticks when dirty
+  function scopeTick() {
+    if (scopeDirty) {
+      scope.draw();
+      scopeDirty = false;
+    }
+    requestAnimationFrame(scopeTick);
   }
-  
-  // Sliders input listeners
-  sWavelength.addEventListener('input', () => {
-    syncParameters('slider-wavelength');
-    logTelemetry(`Wavelength adjusted to ${sWavelength.value} nm (Spectrum: ${getSpectrumName(sWavelength.value)})`);
-  });
-  sSlitDist.addEventListener('input', () => {
-    syncParameters('slider-slit-dist');
-    logTelemetry(`Slit separation set to ${sSlitDist.value} μm`);
-  });
-  sSlitWidth.addEventListener('input', () => {
-    syncParameters('slider-slit-width');
-    logTelemetry(`Diffraction aperture slit width set to ${sSlitWidth.value} μm`);
-  });
-  sParticleRate.addEventListener('input', () => {
-    syncParameters('slider-particle-rate');
-    logTelemetry(`Quantum emitter flux: ${sParticleRate.value} particles/sec`);
-  });
-  sWaveSpeed.addEventListener('input', () => {
-    syncParameters('slider-wave-speed');
-    logTelemetry(`Wave phase velocity frequency set to ${(sWaveSpeed.value / 10).toFixed(2)} Hz`);
-  });
-  
-  function getSpectrumName(nm) {
-    if (nm < 440) return 'Violet';
-    if (nm < 490) return 'Blue';
-    if (nm < 510) return 'Cyan';
-    if (nm < 580) return 'Green';
-    if (nm < 600) return 'Yellow';
-    if (nm < 630) return 'Orange';
-    return 'Red';
+  requestAnimationFrame(scopeTick);
+
+  function syncParams(sourceId = null) {
+    const wl = parseInt(sWave.value, 10);
+    let sd = parseInt(sDist.value, 10);
+    let sw = parseInt(sWidth.value, 10);
+    const pr = parseInt(sRate.value, 10);
+    const ws = parseInt(sSpeed.value, 10);
+
+    // Maintain at least 4 um separation gap between the two slits
+    const minGap = 4;
+    if (sd < sw + minGap) {
+      if (sourceId === 'slider-slit-width') {
+        sw = Math.max(parseInt(sWidth.min, 10), sd - minGap);
+        sWidth.value = sw;
+      } else {
+        sd = Math.min(parseInt(sDist.max, 10), sw + minGap);
+        sDist.value = sd;
+      }
+    }
+
+    lWave.textContent = `${wl} nm`;
+    lDist.textContent = `${sd} μm`;
+    lWidth.textContent = `${sw} μm`;
+    lRate.textContent = `${pr} p/s`;
+    lSpeed.textContent = `${(ws / 10).toFixed(2)} Hz`;
+
+    physics.setParams({ wavelengthNm: wl, slitDistUm: sd, slitWidthUm: sw });
+    chamber.particleRate = pr;
+    chamber.waveSpeed = ws;
+    chamber.syncVisuals();
+    scopeDirty = true;
   }
-  
-  // 4. Double Slit Callbacks and Actions
-  doubleSlitSim.onHitCallback = (count, max) => {
-    valHitCount.innerText = count.toLocaleString();
-    const pct = Math.min(100, Math.floor((count / 1500) * 100)); // assume 1500 hits builds standard pattern
-    valFringePct.innerText = `${pct}%`;
-  };
-  
-  btnToggleObserver.addEventListener('click', () => {
-    const isObserved = !doubleSlitSim.observerOn;
-    doubleSlitSim.setObserver(isObserved);
-    
-    if (isObserved) {
-      btnToggleObserver.classList.add('paused');
-      btnToggleObserver.querySelector('.btn-lbl').innerText = 'OBSERVER: ACTIVE';
-      btnToggleObserver.querySelector('span').innerText = 'visibility_off';
-      
-      slitModeIndicator.innerText = 'PARTICLE STATE';
-      slitModeIndicator.className = 'mode-badge wave-badge'; // pink color
-      stateText.innerText = 'Decoherence';
-      stateText.className = 'val text-warning';
-      
-      logTelemetry('Quantum observer ACTIVE: Wavefunction collapsed at slits. Waves hidden.', 'warning');
+
+  [sWave, sDist, sWidth, sRate, sSpeed].forEach((el) => {
+    el.addEventListener('input', () => syncParams(el.id));
+  });
+  sWave.addEventListener('change', () => log(`Spectrum set to ${sWave.value} nm (${QuantumPhysicsModel.spectrumLabel(parseInt(sWave.value, 10))})`));
+  sDist.addEventListener('change', () => log(`Slit spacing set to ${sDist.value} μm`));
+  sWidth.addEventListener('change', () => log(`Slit aperture set to ${sWidth.value} μm`));
+
+  function setObserverUi(observed) {
+    physics.setParams({ observerOn: observed });
+    chamber.clearDetector();
+    chamber.syncVisuals();
+    scopeDirty = true;
+
+    if (observed) {
+      btnObserver.classList.add('paused');
+      btnObserver.querySelector('.btn-lbl').textContent = 'OBSERVER: ACTIVE';
+      btnObserver.querySelector('.material-symbols-outlined').textContent = 'visibility_off';
+      elModeBadge.textContent = 'PARTICLE STATE';
+      elModeBadge.className = 'mode-badge wave-badge';
+      elState.textContent = 'Decoherence';
+      elState.className = 'val text-warning';
+      log('Which-Way detector ACTIVE — fringes collapsed.', 'warn');
     } else {
-      btnToggleObserver.classList.remove('paused');
-      btnToggleObserver.querySelector('.btn-lbl').innerText = 'OBSERVER: OFF';
-      btnToggleObserver.querySelector('span').innerText = 'visibility';
-      
-      slitModeIndicator.innerText = 'WAVE COHERENCE';
-      slitModeIndicator.className = 'mode-badge particle-badge'; // cyan color
-      stateText.innerText = 'Superposition';
-      stateText.className = 'val text-success';
-      
-      logTelemetry('Observer deactivated. GPU fluid superposition wave field active.', 'success');
+      btnObserver.classList.remove('paused');
+      btnObserver.querySelector('.btn-lbl').textContent = 'OBSERVER: OFF';
+      btnObserver.querySelector('.material-symbols-outlined').textContent = 'visibility';
+      elModeBadge.textContent = 'WAVE COHERENCE';
+      elModeBadge.className = 'mode-badge particle-badge';
+      elState.textContent = 'Superposition';
+      elState.className = 'val text-success';
+      log('Observer OFF — coherent interference restored.', 'ok');
     }
+  }
+
+  btnObserver.addEventListener('click', () => setObserverUi(!physics.observerOn));
+  btnClear.addEventListener('click', () => {
+    chamber.clearDetector();
+    scopeDirty = true;
+    log('Detector & Born histogram cleared.', 'ok');
   });
-  
-  btnClearDetector.addEventListener('click', () => {
-    doubleSlitSim.clearHits();
-    logTelemetry('Detector screen data cleared. Accumulating new collapses...', 'success');
+  btnResetCam.addEventListener('click', () => {
+    chamber.resetCamera(true);
+    log('Camera orbit reset.');
   });
-  
-  // 5. Playback control
-  btnPlayPause.addEventListener('click', () => {
-    const playing = !doubleSlitSim.isPlaying;
-    doubleSlitSim.isPlaying = playing;
-    if (doubleSlitSim.controls) {
-      doubleSlitSim.controls.autoRotate = playing;
-    }
-    
+
+  btnPlay.addEventListener('click', () => {
+    const playing = !chamber.isPlaying;
+    chamber.isPlaying = playing;
+    chamber.controls.autoRotate = playing;
     const icon = document.getElementById('play-pause-icon');
     const lbl = document.getElementById('play-pause-lbl');
-    
     if (playing) {
-      btnPlayPause.classList.remove('paused');
-      icon.innerText = 'pause';
-      lbl.innerText = 'PAUSE SIMULATION';
-      logTelemetry('Simulation core: RUNNING');
+      btnPlay.classList.remove('paused');
+      icon.textContent = 'pause';
+      lbl.textContent = 'PAUSE SIMULATION';
+      log('Simulation resumed.');
     } else {
-      btnPlayPause.classList.add('paused');
-      icon.innerText = 'play_arrow';
-      lbl.innerText = 'RESUME SIMULATION';
-      logTelemetry('Simulation core: STANDBY (PAUSED)', 'warning');
+      btnPlay.classList.add('paused');
+      icon.textContent = 'play_arrow';
+      lbl.textContent = 'RESUME SIMULATION';
+      log('Simulation paused (orbit camera remains active).', 'warn');
     }
   });
-  
-  // 6. Preset Laboratory Configurations
-  function applyPreset(presetName, config, activeBtn = null) {
-    document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
-    if (activeBtn) activeBtn.classList.add('active');
-    
-    sWavelength.value = config.wavelength;
-    sSlitDist.value = config.slitDist;
-    sSlitWidth.value = config.slitWidth;
-    sParticleRate.value = config.particleRate;
-    sWaveSpeed.value = config.waveSpeed;
-    
-    // Set observer
-    if (doubleSlitSim.observerOn !== config.observer) {
-      btnToggleObserver.click();
-    }
-    
-    syncParameters();
-    doubleSlitSim.clearHits();
-    logTelemetry(`Loaded preset config: [${presetName}]`, 'success');
-  }
-  
-  document.getElementById('preset-electron').addEventListener('click', (e) => {
-    applyPreset('Electron Beam', {
-      wavelength: 420,
-      slitDist: 25,
-      slitWidth: 6,
-      particleRate: 250,
-      waveSpeed: 20,
-      observer: false
-    }, e.currentTarget);
+
+  const PRESETS = {
+    'preset-electron': { label: 'Electron Beam', wl: 420, sd: 28, sw: 6, pr: 240, ws: 20, obs: false },
+    'preset-red-photon': { label: 'Red Laser (633 nm)', wl: 633, sd: 50, sw: 12, pr: 120, ws: 12, obs: false },
+    'preset-violet-photon': { label: 'Violet Laser (405 nm)', wl: 405, sd: 40, sw: 8, pr: 170, ws: 18, obs: false },
+    'preset-coherent-slit': { label: 'Observed Decoherence', wl: 532, sd: 45, sw: 10, pr: 160, ws: 15, obs: true }
+  };
+
+  Object.entries(PRESETS).forEach(([id, cfg]) => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      sWave.value = cfg.wl;
+      sDist.value = cfg.sd;
+      sWidth.value = cfg.sw;
+      sRate.value = cfg.pr;
+      sSpeed.value = cfg.ws;
+      syncParams();
+      setObserverUi(cfg.obs);
+      log(`Preset loaded: ${cfg.label}`, 'ok');
+    });
   });
-  
-  document.getElementById('preset-red-photon').addEventListener('click', (e) => {
-    applyPreset('Red Photons (632.8nm)', {
-      wavelength: 632,
-      slitDist: 50,
-      slitWidth: 12,
-      particleRate: 110,
-      waveSpeed: 12,
-      observer: false
-    }, e.currentTarget);
-  });
-  
-  document.getElementById('preset-violet-photon').addEventListener('click', (e) => {
-    applyPreset('Violet Photons (405nm)', {
-      wavelength: 405,
-      slitDist: 40,
-      slitWidth: 8,
-      particleRate: 160,
-      waveSpeed: 18,
-      observer: false
-    }, e.currentTarget);
-  });
-  
-  document.getElementById('preset-coherent-slit').addEventListener('click', (e) => {
-    applyPreset('Coherent Slits', {
-      wavelength: 510,
-      slitDist: 35,
-      slitWidth: 10,
-      particleRate: 120,
-      waveSpeed: 15,
-      observer: false
-    }, e.currentTarget);
-  });
-  
-  // 7. Video Capture (Clean Presentation Grid) Mode
-  const cockpitContainer = document.querySelector('.cockpit-container');
-  const btnToggleCapture = document.getElementById('btn-toggle-capture');
-  const btnRestoreUi = document.getElementById('btn-restore-ui');
-  
+
   function setCaptureMode(active) {
-    if (active) {
-      cockpitContainer.classList.add('capture-mode');
-    } else {
-      cockpitContainer.classList.remove('capture-mode');
-    }
-    
-    // Resize WebGL to fill viewport
+    container.classList.toggle('capture-mode', active);
     setTimeout(() => {
-      doubleSlitSim.onWindowResize();
-    }, 100);
+      chamber.resize();
+      scopeDirty = true;
+    }, 60);
   }
-  
-  if (btnToggleCapture) btnToggleCapture.addEventListener('click', () => setCaptureMode(true));
-  if (btnRestoreUi) btnRestoreUi.addEventListener('click', () => setCaptureMode(false));
-  
+  btnCapture.addEventListener('click', () => setCaptureMode(true));
+  btnRestore.addEventListener('click', () => setCaptureMode(false));
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      setCaptureMode(false);
-    }
+    if (e.key === 'Escape') setCaptureMode(false);
   });
-  
-  // 8. Clock Widget
+
+  window.addEventListener('resize', () => { scopeDirty = true; });
   setInterval(() => {
-    const d = new Date();
-    clockEl.innerText = d.toTimeString().split(' ')[0];
+    elClock.textContent = new Date().toTimeString().split(' ')[0];
   }, 1000);
-  
-  // Initial parameters sync
-  syncParameters();
-  logTelemetry('Double-Slit Physical GPU simulation loaded successfully.', 'success');
+
+  syncParams();
+  log('Quantum Core v4.0 (Instanced Beam + Born Scope) ready.', 'ok');
 });
