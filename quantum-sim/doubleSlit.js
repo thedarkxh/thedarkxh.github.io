@@ -97,6 +97,21 @@ class DoubleSlitSimulation {
     this.buildDetectorScreen();
     this.buildFluidFloor();
     this.buildSlitsBarrier();
+
+    // Shared particle geometries & materials (reused across all fired particles to avoid GPU leaks)
+    this.particleHeadGeom = new THREE.SphereGeometry(0.24, 8, 8);
+    this.particleTrailGeoms = [0, 1, 2, 3].map(
+      (j) => new THREE.SphereGeometry(0.24 * (0.8 - j * 0.15), 6, 6)
+    );
+    const initColor = this.wavelengthToHex(this.wavelength);
+    this.particleHeadMat = new THREE.MeshBasicMaterial({ color: initColor });
+    this.particleTrailMats = [0, 1, 2, 3].map(
+      (j) => new THREE.MeshBasicMaterial({
+        color: initColor,
+        transparent: true,
+        opacity: 0.45 - j * 0.1
+      })
+    );
     
     this.updateSlitGradients();
     this.drawProbabilityCurve();
@@ -492,6 +507,11 @@ class DoubleSlitSimulation {
     const slitColorHex = this.observerOn ? 0xec4899 : colHex;
     this.slitGlowL.material.color.setHex(slitColorHex);
     this.slitGlowR.material.color.setHex(slitColorHex);
+
+    if (this.particleHeadMat) {
+      this.particleHeadMat.color.setHex(colHex);
+      this.particleTrailMats.forEach((mat) => mat.color.setHex(colHex));
+    }
   }
   
   // Rejection sampling for target Z coordinates on the detector screen
@@ -547,6 +567,8 @@ class DoubleSlitSimulation {
   drawProbabilityCurve() {
     if (this.intensityCurveLine) {
       this.scene.remove(this.intensityCurveLine);
+      this.intensityCurveLine.geometry.dispose();
+      this.intensityCurveLine.material.dispose();
     }
     
     const points = [];
@@ -602,28 +624,13 @@ class DoubleSlitSimulation {
     const d = this.slitDist * 0.1;
     const slitZ = Math.random() > 0.5 ? d / 2 : -d / 2;
     
-    // Choose particle color corresponding to current wavelength
-    const pColor = this.wavelengthToHex(this.wavelength);
-    
-    // Localized particle Group
+    // Localized particle Group reusing shared geometries & materials
     const mesh = new THREE.Group();
-    
-    // Glowing head sphere
-    const headGeom = new THREE.SphereGeometry(0.24, 8, 8);
-    const headMat = new THREE.MeshBasicMaterial({ color: pColor });
-    const head = new THREE.Mesh(headGeom, headMat);
+    const head = new THREE.Mesh(this.particleHeadGeom, this.particleHeadMat);
     mesh.add(head);
     
-    // 4 fading trail spheres
     for (let j = 0; j < 4; j++) {
-      const scale = 0.8 - j * 0.15;
-      const trailGeom = new THREE.SphereGeometry(0.24 * scale, 6, 6);
-      const trailMat = new THREE.MeshBasicMaterial({
-        color: pColor,
-        transparent: true,
-        opacity: 0.45 - j * 0.1
-      });
-      const trail = new THREE.Mesh(trailGeom, trailMat);
+      const trail = new THREE.Mesh(this.particleTrailGeoms[j], this.particleTrailMats[j]);
       mesh.add(trail);
     }
     

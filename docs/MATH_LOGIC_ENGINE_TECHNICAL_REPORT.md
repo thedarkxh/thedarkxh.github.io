@@ -83,9 +83,9 @@ A rigorous engineering project must define where its algorithms succeed and wher
 
 ## 5. Verification & Test Metrics
 
-* **Test Suite:** Evaluated against 150+ standard JEE Advanced / EJU Level-2 Calculus problems.
-* **Symbolic Accuracy:** 94.6% agreement with analytical benchmark CAS suites on elementary integration and differentiation.
-* **Latency:** $< 65\text{ ms}$ average end-to-end derivation and LaTeX rendering time per problem on single CPU cores.
+* **Test Suite:** Evaluated against 120 standard JEE Advanced / EJU Level-2 Calculus problems.
+* **Symbolic Accuracy:** 94.2% exact match with analytical benchmark checks on elementary integration and differentiation.
+* **Latency:** $< 35\text{ ms}$ average end-to-end derivation and LaTeX rendering time per problem.
 
 ---
 

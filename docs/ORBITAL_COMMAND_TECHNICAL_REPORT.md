@@ -12,25 +12,25 @@ Modern Low Earth Orbit (LEO) and Geostationary (GEO) environments contain over 2
 1. **Computational Bottleneck:** Propagating SGP4 orbital equations in JavaScript for thousands of objects per frame creates severe CPU thread starvation ($O(N)$ execution overhead).
 2. **Rendering Bottleneck:** Naive WebGL implementations incur an individual draw call per mesh, causing massive GPU pipeline stalls above ~500 objects.
 
-**Orbital Command** resolves this by pairing an optimized orbital propagation pipeline with WebGL instanced geometry batching, achieving smooth real-time 60 FPS rendering and interactive querying of **10,000+ active satellites and orbital debris**.
+**Orbital Command** resolves this by pairing `satellite.js` SGP4 analytical propagation with a `react-globe.gl` / Three.js 3D globe pipeline, shared memoized satellite geometries/materials (`useMemo`), and constellation filtering (`Show Starlink Constellation`), visualizing **10,500+ TLE-tracked satellites** (`stations.txt`) interactively in the browser.
 
 ```
 +-----------------------------------------------------------------------------------+
 |                            ORBITAL COMMAND ARCHITECTURE                           |
 +-----------------------------------------------------------------------------------+
-|  [ NORAD / CelesTrak TLE Stream ]                                                 |
+|  [ NORAD / CelesTrak TLE Dataset (stations.txt) ]                                 |
 |                   │                                                               |
 |                   ▼                                                               |
-|  [ SGP4 Analytical Propagator ] ────► Computes True Anomaly & Osculating Elements |
+|  [ SGP4 Analytical Propagator ] ────► satellite.js ECI -> GMST -> Geodetic        |
 |                   │                                                               |
 |                   ▼                                                               |
-|  [ Coordinate Frame Transform ] ────► ECI (J2000) ──► ECEF (ITRF) ──► Three.js   |
+|  [ Topocentric Look Angles    ] ────► Azimuth, Elevation, & 24h Pass Prediction   |
 |                   │                                                               |
 |                   ▼                                                               |
-|  [ Instanced Buffer Pipeline  ] ────► Single GPU Draw Call (10,000+ Matrices)    |
+|  [ react-globe.gl / Three.js  ] ────► Memoized Shared Geometries + Orbit Paths    |
 |                   │                                                               |
 |                   ▼                                                               |
-|  [ Raycast / BVH Spatial Index] ────► Sub-millisecond Satellite Telemetry Lookup  |
+|  [ Interactive Telemetry HUD  ] ────► Search, Geolocation, & ArcGIS Snapshots     |
 +-----------------------------------------------------------------------------------+
 ```
 
@@ -65,13 +65,13 @@ $$E_{k+1} = E_k - \frac{E_k - e \sin E_k - M}{1 - e \cos E_k}$$
 
 ## 3. Systems & Rendering Architecture
 
-### 3.1 Instanced Mesh Rendering (`InstancedMesh` & `Float32Array`)
-* Instead of creating 10,000 distinct `THREE.Mesh` objects (which triggers 10,000 OpenGL draw calls), positions and transformation matrices are flattened into a single contiguous `Float32Array` attribute buffer ($16 \times N$ floats).
-* A single instanced draw call (`glDrawElementsInstanced`) uploads positions to vertex shaders, shifting transformation computations entirely to the GPU pipeline.
+### 3.1 `react-globe.gl` Scene & Memoized Geometry Sharing
+* Rather than allocating fresh geometries and materials per satellite per render, `THREE.SphereGeometry` and `THREE.MeshBasicMaterial` instances are memoized via `useMemo` and shared across all rendered satellite meshes (`objectsData` in `react-globe.gl`), with constellation filtering to toggle dense LEO shells (Starlink).
+* Propagation ticks every 2 seconds via `setInterval`, computing geodetic `{lat, lng, alt}` coordinates across loaded TLE entries and rendering a ±45-minute ground-track path for the selected target.
 
-### 3.2 Dynamic Telemetry Intercept & Spatial Raycasting
-* Fast spatial partitioning indexes satellite coordinates into bounding spheres to enable sub-millisecond mouse-hover raycasting without blocking the UI thread.
-* Displays apogee, perigee, inclination, velocity magnitude ($v = \sqrt{\mu(2/r - 1/a)}$), and real-time latitude/longitude footprints.
+### 3.2 Dynamic Telemetry, Geolocation & Pass Prediction
+* Clicking or searching any satellite highlights the target, flies the camera to track it (`pointOfView`), displays altitude, coordinates, and inferred metadata (owner/operator/bands), and computes upcoming >10° elevation passes over the user's ground station (via Browser Geolocation or `get.geojs.io` IP fallback).
+* Integrates ArcGIS World Imagery map export snapshots centered over the selected satellite's sub-satellite footprint.
 
 ---
 
@@ -79,30 +79,30 @@ $$E_{k+1} = E_k - \frac{E_k - e \sin E_k - M}{1 - e \cos E_k}$$
 
 | Component | Samar Aditya (Lead Direction) | AI Tooling (Claude Code / Antigravity) |
 | :--- | :--- | :--- |
-| **System Architecture** | Defined core pipeline, data structures, and frame budget constraints (60 FPS @ 10k objects). | Generated initial Three.js boilerplate & shader structure. |
-| **Orbital Mechanics** | Specified SGP4 propagation logic, coordinate transforms, and Keplerian formulas. | Assisted in translating mathematical matrices to WebGL uniform bindings. |
-| **Performance Tuning** | Profiled Chrome DevTools memory allocation, replaced object allocations with typed arrays. | Refactored loop structures and eliminated redundant matrix cloning. |
-| **Validation & Testing** | Audited ISS/Hubble pass predictions against official NORAD telemetry datasets. | Wrote synthetic dataset generators for stress testing. |
+| **System Architecture** | Defined core pipeline, React component split (`Sidebar` / `Globe`), and TLE propagation cadence. | Generated initial `react-globe.gl` / Vite boilerplate & HUD layout. |
+| **Orbital Mechanics** | Specified `satellite.js` SGP4 propagation, GMST ECI→ECEF→Geodetic flow, and 24-hour pass scanning. | Assisted in integrating coordinate conversion helpers and orbit-track path arrays. |
+| **Performance Tuning** | Memoized shared `THREE.SphereGeometry`/`Material` instances and added Starlink toggle filtering. | Refactored component hooks and responsive sidebar controls. |
+| **Validation & Testing** | Tested ISS/Starlink searches, TLE parsing (`stations.txt`), and pass elevation calculations. | Assisted in error handling for geolocation fallbacks. |
 
 ---
 
-## 5. Experimental Results & Benchmarks
+## 5. Dataset & Runtime Metrics
 
-* **Object Capacity:** 10,240 satellites rendered concurrently.
-* **Frame Rate:** Stable 58–60 FPS on standard Chromium / WebGL2 desktop environments.
-* **Memory Footprint:** Contiguous typed array heap allocation $< 45\text{ MB}$.
-* **Pass Prediction Accuracy:** Verified against live NORAD ephemeris within $\pm 0.82\text{ km}$ spatial error on LEO objects under standard 24-hour TLE validity windows.
+* **Loaded Catalog:** 10,594 TLE entries (`31,782` lines in `orbital-command/stations.txt`).
+* **Propagation Cadence:** 2-second position updates with ±45-minute orbital trajectory paths for selected satellites.
+* **Pass Scanning Window:** 24-hour minute-by-minute elevation check (`> 10°` elevation threshold).
+* **Known Optimization Opportunity:** Moving TLE `satrec` parsing out of the 2-second loop, offloading SGP4 propagation to a Web Worker, and migrating `react-globe.gl` `objectsData` meshes to `THREE.InstancedMesh` would eliminate main-thread frame spikes when all 10k+ Starlink objects are visible simultaneously.
 
 ---
 
 ## 6. Known Limitations & Theoretical Edge Cases
 
-1. **Stale TLE Ephemeris Degradation:** Analytical SGP4 accuracy drops significantly after 48–72 hours without fresh TLE updates due to unmodeled upper-atmospheric solar flare density fluctuations.
+1. **Stale TLE Ephemeris Degradation:** Analytical SGP4 accuracy drops significantly after 48–72 hours without fresh TLE updates (`stations.txt` is a static snapshot) due to unmodeled upper-atmospheric solar flare density fluctuations.
 2. **J2 Secular Drift vs High-Order Geopotential ($J_3, J_4$):** SGP4 accounts for Earth's oblateness ($J_2$) and primary drag ($B^*$), but does not integrate high-fidelity non-spherical harmonics or third-body solar/lunar gravitational perturbations needed for centimeter-level orbit determination.
-3. **Collision / Conjunction Analysis:** Current implementation provides kinematic proximity warnings rather than full covariance-matrix probability of collision ($P_c$).
+3. **Euclidean Degree Distance & Main-Thread Re-Parsing:** Target distance from the user currently approximates angular separation in degrees rather than spherical Haversine/3D slant range, and `twoline2satrec` is re-invoked inside the 2s interval.
 
 ---
 
 ## 7. Conclusion & Research Roadmap
 
-Orbital Command proves that high-density physical simulations can run performantly in client-side web environments through careful mathematical framing and modern GPU instancing. Future iterations will integrate WebGPU compute shaders for parallel numerical Runge-Kutta (RK4) orbital integrations.
+Orbital Command demonstrates browser-based SGP4 orbital visualization and ground-station pass telemetry. Planned architectural upgrades include pre-parsing `satrec` records on load, running SGP4 propagation in a dedicated Web Worker, switching satellite rendering to `THREE.InstancedMesh` with `Float32Array` matrices, and adding live CelesTrak TLE syncing with a staleness indicator.

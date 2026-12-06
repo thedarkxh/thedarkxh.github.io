@@ -40,12 +40,12 @@ My core philosophy is:
 Before writing any code, I formulate the underlying domain problem:
 * Deriving differential equations and coordinate transformations ($\text{Perifocal} \to \text{ECI} \to \text{ECEF} \to \text{Three.js}$).
 * Establishing grammatical precedence rules and token hierarchies for Computer Algebra Systems (CAS).
-* Defining numerical stability criteria (Courant CFL condition $S \le 1/\sqrt{2}$).
+* Defining visual/physical scaling constraints and observer decoherence rules for real-time wave interference.
 * Imposing strict latency and memory budgets ($60\text{ FPS}$, $<50\text{ MB}$ memory footprint).
 
 ### Stage 2: Systems Architecture & Interface Contracts (Human)
 I structure the system boundaries, data contracts, and memory topologies:
-* Specifying contiguous `Float32Array` buffers for WebGL GPU instancing to prevent draw-call saturation.
+* Using memoized shared `THREE.SphereGeometry`/`Material` objects in `react-globe.gl` (and reusing particle geometries/materials in `doubleSlit.js`) to eliminate per-frame GPU allocations.
 * Designing immutable Abstract Syntax Tree (AST) node structures for recursive pattern-matching.
 * Establishing asynchronous task queues and retry backoff policies for media pipelines.
 
@@ -88,16 +88,16 @@ I take complete ownership of the engineering result:
 ## 4. Case Studies in Practice
 
 ### Case Study A: Orbital Command (3D WebGL Engine)
-* **Human Architectural Choice:** Recognized that rendering 10,000 individual Three.js meshes causes CPU draw-call bottlenecks. Directed the AI to restructure rendering into an `InstancedMesh` with a flattened contiguous `Float32Array` matrix buffer.
-* **Empirical Benchmark:** 10,240 satellites rendered at 58–60 FPS sustained on Chrome WebGL2 ($~14.8\text{ ms/frame}$ latency, $<0.8\text{ ms}$ spatial raycast lookup).
+* **Human Architectural Choice:** Separated NORAD TLE parsing/SGP4 propagation (`satellite.js`), topocentric 24-hour pass scanning, and the `react-globe.gl` 3D Earth view with memoized shared satellite geometries and Starlink filtering.
+* **Catalog & Cadence:** Parses 10,594 TLE entries (`stations.txt`), updates geodetic positions every 2 seconds, and computes >10° pass windows over 24 hours.
 
 ### Case Study B: Math Logic Engine (Symbolic CAS)
 * **Human Mathematical Choice:** Formulated recursive descent grammar and LIATE integration heuristics for competitive engineering calculus. Directed the AI to implement AST visitor traversal and Streamlit UI explorer.
-* **Empirical Benchmark:** 94.2% exact match across 120 standard JEE/EJU integral benchmarks, with explicit boundary warnings on Liouville non-elementary classes ($\int e^{-x^2} dx$).
+* **Empirical Benchmark:** 94.2% exact match across 120 standard JEE/EJU integral benchmarks (`< 35 ms` derivation), with explicit boundary warnings on Liouville non-elementary classes ($\int e^{-x^2} dx$).
 
 ### Case Study C: Quantum Wave Simulation Suite (Wave Mechanics)
-* **Human Physical Choice:** Derived 2D scalar wave equations, CFL stability limit ($S = c\Delta t/\Delta x = 0.50$), and Born probability accumulator. Directed the AI to optimize HTML5 Canvas 2D image buffer manipulation.
-* **Empirical Benchmark:** 40,000 spatial cells stepped at 60 FPS, with 5,000 Monte-Carlo particle hits converging to Fresnel-Kirchhoff interference curves ($R^2 > 0.98$).
+* **Human Physical Choice:** Formulated coherent vs. collapsed two-slit wave interference equations in custom GLSL shaders and rejection-sampled Monte-Carlo detector accumulation (`maxHits = 12,000`). Directed the AI to scaffold the Three.js scene and fix per-particle GPU memory allocations.
+* **Runtime Spec:** Adjustable $\lambda \in [400, 750]\text{ nm}$, $d \in [15, 90]\,\mu\text{m}$, $w \in [5, 25]\,\mu\text{m}$, and live `CanvasTexture` hit accumulation matching the analytical diffraction curve.
 
 ---
 

@@ -12,11 +12,11 @@
 ## 🔬 Featured Research & Engineering (Flagship Systems)
 
 ### 1. [Orbital Command 3D](https://thedarkxh.github.io/orbital-command/) — *Real-Time Ephemeris & 3D WebGL Engine*
-* **Core Problem:** Propagating and rendering 10,000+ active orbital objects at 60 FPS in standard browser environments.
-* **Physics & Math:** Evaluates analytical SGP4 perturbation models from NORAD Two-Line Elements (TLEs); solves Kepler's equation via Newton-Raphson; performs $\text{ECI} \to \text{ECEF} \to \text{Three.js}$ reference frame coordinate transformations.
-* **Architecture:** Streams contiguous `Float32Array` transform matrices to an `InstancedMesh` vertex buffer in a single GPU draw call. Sub-millisecond bounding-sphere raycast telemetry queries.
+* **Core Problem:** Propagating 10,500+ NORAD Two-Line Elements (TLEs) and computing ground-station pass windows interactively in a standard browser environment.
+* **Physics & Math:** Runs SGP4 analytical perturbation propagation via `satellite.js` over `stations.txt`, converting ECI coordinates via GMST into geodetic latitude/longitude/altitude and topocentric azimuth/elevation pass predictions.
+* **Architecture:** Built with React, Vite, and `react-globe.gl` / Three.js using memoized shared satellite geometries/materials, Starlink constellation filtering, IP/Browser geolocation fallback, and ArcGIS footprint imagery.
 * **Technical Whitepaper:** [`docs/ORBITAL_COMMAND_TECHNICAL_REPORT.md`](docs/ORBITAL_COMMAND_TECHNICAL_REPORT.md)
-* **Stack:** WebGL, Three.js, React, SGP4 Analytical Propagator.
+* **Stack:** React, Vite, WebGL, Three.js (`react-globe.gl`), `satellite.js`.
 
 ### 2. [Math Logic Engine](https://samar-math-logic.streamlit.app/) — *Symbolic Calculus & AST Transformation CAS*
 * **Core Problem:** Generating step-by-step symbolic derivation transcripts for competitive engineering calculus (JEE Advanced & EJU) rather than black-box numeric answers.
@@ -25,10 +25,32 @@
 * **Technical Whitepaper:** [`docs/MATH_LOGIC_ENGINE_TECHNICAL_REPORT.md`](docs/MATH_LOGIC_ENGINE_TECHNICAL_REPORT.md)
 * **Stack:** Python, Symbolic AST Grammar, LaTeX Rendering, Streamlit.
 
-### 3. [Quantum Wave Simulation Suite](https://thedarkxh.github.io/) — *Wave-Particle Duality & Interference*
-* **Core Problem:** Real-time numerical discretization of the 2D Schrödinger wave equation and phase-coherent wavepacket propagation.
-* **Physics:** Computes spatial wave superposition ($\psi(\mathbf{r}, t) = A e^{i(\mathbf{k}\cdot\mathbf{r} - \omega t)}$) across Young's double-slit geometries, verifying asymptotic convergence onto theoretical Fresnel-Kirchhoff diffraction patterns.
-* **Stack:** HTML5 Canvas, WebGL, JavaScript, Computational Wave Mechanics.
+### 3. [Quantum Wave Simulation Suite](https://thedarkxh.github.io/quantum-sim/) — *Wave-Particle Duality & Interference*
+* **Core Problem:** Real-time 3D visualization of coherent two-slit wave interference, observer-induced decoherence, and discrete particle impact accumulation.
+* **Physics:** Custom GLSL shaders evaluate coherent superposition ($w_1 + w_2$) vs. observed collapse ($\sqrt{w_1^2 + w_2^2}$) while rejection-sampled particles accumulate onto a 2D `CanvasTexture` detector matching the Fresnel-Kirchhoff diffraction profile.
+* **Technical Whitepaper:** [`docs/QUANTUM_WAVE_SIM_TECHNICAL_REPORT.md`](docs/QUANTUM_WAVE_SIM_TECHNICAL_REPORT.md)
+* **Stack:** Three.js, GLSL Shaders, HTML5 Canvas, JavaScript.
+
+---
+
+## 🌐 Live Web Demos & Technical Documentation
+
+### Deployed Interactive Applications
+| Project | Description | Live Demo |
+| :--- | :--- | :--- |
+| **Orbital Command 3D** | Real-time SGP4 satellite & ephemeris WebGL tracker | [thedarkxh.github.io/orbital-command/](https://thedarkxh.github.io/orbital-command/) |
+| **Quantum Wave Simulation Suite** | 3D Three.js/GLSL double-slit wave & observer decoherence simulator | [thedarkxh.github.io/quantum-sim/](https://thedarkxh.github.io/quantum-sim/) |
+| **NULL Secure Messenger** | Zero-dependency client-side E2EE & ECDH messaging web client | [thedarkxh.github.io/null/](https://thedarkxh.github.io/null/) |
+| **CBSE Next-Gen Portal** | Role-based academic portal prototype with `localStorage` simulation & React SPA | [thedarkxh.github.io/cbse-mock/](https://thedarkxh.github.io/cbse-mock/) |
+| **CipherWave / Morse** | Real-time Morse code & cipher signal processor with Web Audio WAV export | [thedarkxh.github.io/Morse/](https://thedarkxh.github.io/Morse/) |
+| **MahaOS & `mahac`** | Bilingual (RU/EN) x86_64/ELF64 compiler & bare-metal QEMU kernel | [github.com/thedarkxh/MahaOS](https://github.com/thedarkxh/MahaOS) |
+| **Allen Portal & Desktop Hub** | Full-stack Next.js/Supabase app (`allen-app`) & Electron PTY workspace (`dashboard-app`) | [allen-app](https://github.com/thedarkxh/allen-app) · [dashboard-app](https://github.com/thedarkxh/dashboard-app) |
+
+### Engineering Reports (`docs/`)
+* [`docs/ORBITAL_COMMAND_TECHNICAL_REPORT.md`](docs/ORBITAL_COMMAND_TECHNICAL_REPORT.md) — Orbital Command architecture, SGP4 kinematics, and WebGL instancing notes
+* [`docs/MATH_LOGIC_ENGINE_TECHNICAL_REPORT.md`](docs/MATH_LOGIC_ENGINE_TECHNICAL_REPORT.md) — Symbolic AST grammar, LIATE integration heuristics, and boundary analysis
+* [`docs/QUANTUM_WAVE_SIM_TECHNICAL_REPORT.md`](docs/QUANTUM_WAVE_SIM_TECHNICAL_REPORT.md) — GLSL radial wavefront interference, observer collapse, and Born rejection sampling
+* [`docs/AI_ASSISTED_ENGINEERING_WORKFLOW.md`](docs/AI_ASSISTED_ENGINEERING_WORKFLOW.md) — 5-stage human-directed AI engineering pipeline and responsibility matrix
 
 ---
 
@@ -47,8 +69,8 @@ I use modern AI-assisted engineering workflows (Claude Code, Antigravity, Hermes
 ## 🛠️ Technical Capabilities & Toolkit
 
 * **Computational Physics & Math:** Orbital Mechanics (SGP4), Coordinate Reference Transforms, Symbolic AST Grammars, Classical Kinematics, Linear Algebra, Vector Calculus.
-* **Languages & Low-Level:** Python, C, x86_64 / ARM Assembly fundamentals, JavaScript / TypeScript, Bash, LaTeX.
-* **Systems & Graphics:** WebGL, Three.js, GPU Buffer Instancing (`Float32Array`), Docker, Linux / POSIX.
+* **Languages & Systems:** Python, TypeScript / JavaScript, C, SQL, Bash, LaTeX.
+* **Systems & Graphics:** WebGL, Three.js, Electron IPC, Docker, Supabase / PostgreSQL, Linux / POSIX.
 * **Hardware & Electronics:** Tesla Coil / High-voltage plasma apparatus, AM Radio circuitry, 10M Precision Air Pistol match biomechanics.
 
 ---

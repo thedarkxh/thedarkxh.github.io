@@ -716,6 +716,32 @@ header {
 
 /* RESPONSIVE SCALING */
 @media (max-width: 768px) {
+    body {
+        height: 100dvh;
+    }
+
+    .app-container {
+        width: 100vw;
+        height: 100dvh;
+        max-height: none;
+        border-radius: 0;
+        border: none;
+        grid-template-rows: 60px 1fr;
+    }
+
+    header {
+        padding: 0 14px;
+    }
+
+    .header-actions {
+        gap: 8px;
+    }
+
+    .status-badge {
+        font-size: 12px;
+        padding: 4px 10px;
+    }
+
     .dashboard {
         grid-template-columns: 1fr;
     }
@@ -727,7 +753,7 @@ header {
     .chat-space {
         display: none; /* toggled via JS */
         position: absolute;
-        top: 70px;
+        top: 60px;
         left: 0;
         right: 0;
         bottom: 0;
@@ -745,6 +771,42 @@ header {
     .admin-section:first-child {
         border-right: none;
         border-bottom: 1px solid var(--border-color);
+    }
+
+    .overlay {
+        padding: 14px;
+        overflow-y: auto;
+        align-items: flex-start;
+    }
+
+    .form-card,
+    .admin-panel {
+        margin: auto;
+    }
+
+    .admin-panel {
+        width: 100%;
+        max-height: 90dvh;
+        overflow-y: auto;
+    }
+
+    .search-bar input,
+    .chat-input-container input,
+    .form-group input,
+    .copy-link-box input {
+        font-size: 16px;
+    }
+}
+
+@media (max-width: 480px) {
+    .form-card {
+        padding: 20px;
+        border-radius: 18px;
+        gap: 14px;
+    }
+
+    .form-header h2 {
+        font-size: 20px;
     }
 }
 

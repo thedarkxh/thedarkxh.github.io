@@ -40,6 +40,7 @@ const state = {
     
     // Reconnection
     reconnectTimer: null,
+    reconnectAttempts: 0,
     
     // Auto-Lock Inactivity
     inactivityTimeout: null
@@ -156,18 +157,26 @@ function handleRouting() {
 }
 
 // --- WebSocket Core Connection ---
-function connectToBackend() {
+function isLocalHostOrigin() {
+    return window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+}
+
+function connectToBackend(manual = false) {
     if (state.socket) {
-        try { state.socket.close(); } catch(e) {}
+        try { state.socket.onclose = null; state.socket.onerror = null; state.socket.close(); } catch(e) {}
     }
-    
+
+    const hasCustomServer = Boolean(localStorage.getItem('null_server_url'));
+    if (!manual && !hasCustomServer && !isLocalHostOrigin()) {
+        elements.connStatusDot.className = 'status-dot';
+        elements.connStatusText.textContent = 'Offline (No Server Set)';
+        return;
+    }
+
     elements.connStatusDot.className = 'status-dot';
     elements.connStatusText.textContent = 'Connecting...';
     
-    // Parse target ws URL. If localhost, we prompt/read configured URL
     let url = state.serverUrl;
-    // Fallback URL config input in console or local storage if needed
-    console.log(`Connecting to NULL backend at: ${url}`);
     
     try {
         state.socket = new WebSocket(url);
@@ -178,9 +187,13 @@ function connectToBackend() {
     }
     
     state.socket.onopen = () => {
+        if (state.reconnectTimer) {
+            clearInterval(state.reconnectTimer);
+            state.reconnectTimer = null;
+        }
+        state.reconnectAttempts = 0;
         elements.connStatusDot.className = 'status-dot online';
         elements.connStatusText.textContent = 'Connected';
-        console.log('WebSocket Connected successfully');
         
         // Trigger initial check for backend status
         sendWebSocketMessage({ type: 'bootstrap_check' });
@@ -204,20 +217,30 @@ function connectToBackend() {
         handleConnectionFailure();
     };
     
-    state.socket.onerror = (err) => {
-        console.error('WS Connection error:', err);
+    state.socket.onerror = () => {
+        // Connection failures are handled cleanly in onclose
     };
 }
 
 function handleConnectionFailure() {
     elements.connStatusDot.className = 'status-dot';
     elements.connStatusText.textContent = 'Disconnected';
+
+    const hasCustomServer = Boolean(localStorage.getItem('null_server_url'));
+    if (!hasCustomServer && !isLocalHostOrigin()) {
+        return;
+    }
     
-    // Attempt reconnection every 5 seconds
-    if (!state.reconnectTimer) {
+    // Attempt bounded reconnection up to 3 times
+    if (!state.reconnectTimer && state.reconnectAttempts < 3) {
         state.reconnectTimer = setInterval(() => {
-            console.log('Attempting reconnection...');
-            connectToBackend();
+            if (state.reconnectAttempts >= 3) {
+                clearInterval(state.reconnectTimer);
+                state.reconnectTimer = null;
+                return;
+            }
+            state.reconnectAttempts += 1;
+            connectToBackend(true);
         }, 5000);
     }
 }
@@ -851,14 +874,18 @@ function updateContactsList(contactsArray) {
         const lastMsg = getLastMessagePreview(user.username);
         const item = document.createElement('div');
         item.className = `chat-item ${state.activeChat === user.username ? 'active' : ''}`;
+        const safeUsername = escapeHTML(user.username);
+        const safeInitials = escapeHTML(user.username.substring(0, 2).toUpperCase());
+        const safePreview = escapeHTML(lastMsg.text);
+        const safeTime = escapeHTML(lastMsg.time);
         item.innerHTML = `
-            <div class="chat-avatar">${user.username.substring(0, 2).toUpperCase()}</div>
+            <div class="chat-avatar">${safeInitials}</div>
             <div class="chat-info">
                 <div class="chat-name-row">
-                    <span class="chat-name">${user.username}</span>
-                    <span class="chat-time">${lastMsg.time}</span>
+                    <span class="chat-name">${safeUsername}</span>
+                    <span class="chat-time">${safeTime}</span>
                 </div>
-                <div class="chat-preview">${lastMsg.text}</div>
+                <div class="chat-preview">${safePreview}</div>
             </div>
         `;
         
@@ -956,7 +983,12 @@ function getLastMessagePreview(username) {
 }
 
 function escapeHTML(str) {
-    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 }
 
 // --- Admin Dashboard UI Handlers ---
@@ -1246,8 +1278,9 @@ function bindEvents() {
         if (newUrl) {
             localStorage.setItem('null_server_url', newUrl);
             state.serverUrl = newUrl;
+            state.reconnectAttempts = 0;
             showToast(`Server URL updated. Reconnecting...`, 'info');
-            connectToBackend();
+            connectToBackend(true);
         }
     };
 
