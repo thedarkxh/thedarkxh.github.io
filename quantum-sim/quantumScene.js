@@ -18,6 +18,7 @@
       this.waveSpeed = 15;
       this.wavePhase = 0;
       this.spawnAcc = 0;
+      this.textureDirty = false;
       this.lastTime = performance.now();
       this.rafId = null;
 
@@ -48,9 +49,10 @@
       this.camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 400);
       this.resetCamera(false);
 
-      this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      const isMobile = window.innerWidth <= 768;
+      this.renderer = new THREE.WebGLRenderer({ antialias: !isMobile, powerPreference: 'high-performance' });
       this.renderer.setSize(w, h);
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
       this.container.appendChild(this.renderer.domElement);
 
       this.controls = new THREE.OrbitControls(this.camera, this.renderer.domElement);
@@ -103,8 +105,8 @@
       planeGeo.rotateY(-Math.PI / 2);
 
       this.detectorCanvas = document.createElement('canvas');
-      this.detectorCanvas.width = 1024;
-      this.detectorCanvas.height = 512;
+      this.detectorCanvas.width = 512;
+      this.detectorCanvas.height = 256;
       this._clearDetectorCanvas();
 
       this.detectorTexture = new THREE.CanvasTexture(this.detectorCanvas);
@@ -138,7 +140,7 @@
     }
 
     _buildFluidTank() {
-      const geo = new THREE.PlaneGeometry(42, 32, 128, 96);
+      const geo = new THREE.PlaneGeometry(42, 32, 80, 60);
       this.fluidMat = new THREE.ShaderMaterial({
         uniforms: {
           u_phase: { value: 0.0 },
@@ -391,20 +393,20 @@
       const ctx = this.detectorCanvas.getContext('2d');
       const W = this.detectorCanvas.width;
       const H = this.detectorCanvas.height;
-      const canX = ((z + 15) / 30) * (W - 100) + 50;
-      const canY = ((-y + 7.5) / 15) * (H - 90) + 45;
+      const canX = ((z + 15) / 30) * (W - 50) + 25;
+      const canY = ((-y + 7.5) / 15) * (H - 45) + 22.5;
 
-      const grad = ctx.createRadialGradient(canX, canY, 0, canX, canY, 5.5);
+      const grad = ctx.createRadialGradient(canX, canY, 0, canX, canY, 3.2);
       grad.addColorStop(0, global.QuantumPhysicsModel.wavelengthToCss(wl, 1.0));
-      grad.addColorStop(0.4, global.QuantumPhysicsModel.wavelengthToCss(wl, 0.55));
+      grad.addColorStop(0.45, global.QuantumPhysicsModel.wavelengthToCss(wl, 0.55));
       grad.addColorStop(1, 'rgba(0,0,0,0)');
 
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(canX, canY, 5.5, 0, Math.PI * 2);
+      ctx.arc(canX, canY, 3.2, 0, Math.PI * 2);
       ctx.fill();
 
-      this.detectorTexture.needsUpdate = true;
+      this.textureDirty = true;
       if (this.onHit) this.onHit(this.physics.totalHits);
     }
 
@@ -461,6 +463,11 @@
         this._stepParticles(dt);
       } else {
         this.spawnAcc = 0;
+      }
+
+      if (this.textureDirty) {
+        this.detectorTexture.needsUpdate = true;
+        this.textureDirty = false;
       }
 
       this.controls.update();

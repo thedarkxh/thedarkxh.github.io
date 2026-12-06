@@ -166,8 +166,8 @@
       if (!this.canvas || !this.canvas.parentElement) return;
       const rect = this.canvas.parentElement.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = Math.max(200, Math.floor(rect.width));
-      const h = Math.max(110, Math.floor(rect.height));
+      const w = Math.max(160, Math.floor(rect.width));
+      const h = Math.max(80, Math.floor(rect.height));
       if (this.canvas.width !== Math.floor(w * dpr) || this.canvas.height !== Math.floor(h * dpr)) {
         this.canvas.width = Math.floor(w * dpr);
         this.canvas.height = Math.floor(h * dpr);
