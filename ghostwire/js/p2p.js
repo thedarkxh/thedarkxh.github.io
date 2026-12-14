@@ -20,10 +20,12 @@ const RTC_CONFIG = {
 
 let activeRoom = null;
 let inboxRoom = null;
+let liveDropRooms = new Map();
 let sendChatAction = null;
 let sendHelloAction = null;
 let sendControlAction = null;
 let mode = null; // 'dm' | 'room'
+let currentTopic = '';
 let roomAesKey = null;
 let peerSessions = new Map(); // peerId -> { username, code, aesKey, sas }
 let currentSessionLabel = '';
@@ -121,13 +123,14 @@ function showActiveView(shareUrl, label) {
   updatePeerStatus();
 }
 
-async function buildSignedHello() {
+async function buildSignedHello(topic) {
   const profile = window.GW_Identity.getPublicProfile();
   const payload = {
     username: profile.username,
     code: profile.code,
     ecdsaPubSpki: profile.ecdsaPubSpki,
     ecdhPubSpki: profile.ecdhPubSpki,
+    topic: topic || '',
     ts: Date.now(),
   };
   const sig = await window.GW_Identity.signObject(payload);
@@ -148,7 +151,7 @@ function leaveActiveSession() {
   sendControlAction = null;
 }
 
-function bindRoomHandlers(room, expectedMode) {
+function bindRoomHandlers(room, expectedMode, topic) {
   const [sendHello, onHello] = room.makeAction('hello');
   const [sendChat, onChat] = room.makeAction('chat');
   const [sendCtrl, onCtrl] = room.makeAction('ctrl');
@@ -158,7 +161,7 @@ function bindRoomHandlers(room, expectedMode) {
 
   room.onPeerJoin(async (peerId) => {
     updatePeerStatus();
-    const hello = await buildSignedHello();
+    const hello = await buildSignedHello(topic);
     sendHello(hello, peerId);
     appendSystem(`WebRTC peer connected (${peerId.slice(0, 6)}...). Verifying cryptographic identity...`);
   });
@@ -171,7 +174,7 @@ function bindRoomHandlers(room, expectedMode) {
 
   onHello(async (hello, peerId) => {
     try {
-      await window.GW_Identity.verifyHello(hello);
+      await window.GW_Identity.verifyHello(hello, topic);
       const session = await window.GW_Identity.derivePeerSession(hello.ecdhPubSpki);
       peerSessions.set(peerId, {
         username: hello.username,
@@ -194,19 +197,27 @@ function bindRoomHandlers(room, expectedMode) {
   onChat(async (pkt, peerId) => {
     try {
       let aesKey = roomAesKey;
-      let senderName = pkt.sender || 'Peer';
+      let senderName = 'Peer';
       if (expectedMode === 'dm') {
         const sess = peerSessions.get(peerId);
         if (!sess) return;
         aesKey = sess.aesKey;
         senderName = `${sess.username} (${window.GW_Identity.formatCode(sess.code).slice(0, 8)})`;
-      } else if (peerSessions.has(peerId)) {
-        const sess = peerSessions.get(peerId);
-        senderName = `${sess.username} (${window.GW_Identity.formatCode(sess.code).slice(0, 8)})`;
       }
       if (!aesKey) return;
-      const plaintext = await window.GW_Crypto.decrypt(pkt.ciphertext, pkt.iv, aesKey);
-      appendMessage(senderName, plaintext, false);
+      const decryptedJson = await window.GW_Crypto.decrypt(pkt.ciphertext, pkt.iv, aesKey, topic);
+      const inner = JSON.parse(decryptedJson);
+      if (typeof inner.ts !== 'number' || Math.abs(Date.now() - inner.ts) > 5 * 60 * 1000) {
+        appendSystem('Dropped stale/replayed chat packet.');
+        return;
+      }
+      if (expectedMode === 'room') {
+        const verifiedSess = peerSessions.get(peerId);
+        senderName = verifiedSess
+          ? `${verifiedSess.username} (${window.GW_Identity.formatCode(verifiedSess.code).slice(0, 8)})`
+          : (inner.sender || 'Peer');
+      }
+      appendMessage(senderName, inner.text, false);
     } catch {
       appendSystem('Failed to decrypt incoming message (wrong PIN or key mismatch).');
     }
@@ -234,6 +245,7 @@ async function connectDirectContact(targetCodeInput) {
   // Deterministic sorted pair topic so both peers meet in the exact same WebRTC room
   const pair = [my.code, targetCode].sort().join(':');
   const topic = 'gw-dm-' + (await sha256Hex(pair)).slice(0, 32);
+  currentTopic = topic;
   const baseUrl = window.location.href.split('#')[0];
   const shareUrl = `${baseUrl}#contact=${targetCode}`;
   window.location.hash = `contact=${targetCode}`;
@@ -242,7 +254,7 @@ async function connectDirectContact(targetCodeInput) {
   appendSystem(`Dialing WebRTC peer ${window.GW_Identity.formatCode(targetCode)} over decentralized Nostr signaling...`);
 
   activeRoom = joinRoom({ appId: APP_ID, relayUrls: DEFAULT_RELAYS, rtcConfig: RTC_CONFIG }, topic);
-  bindRoomHandlers(activeRoom, 'dm');
+  bindRoomHandlers(activeRoom, 'dm', topic);
 }
 
 async function joinShortRoom(codeInput, pin = '') {
@@ -263,6 +275,7 @@ async function joinShortRoom(codeInput, pin = '') {
 
   const secretMaterial = `${code}:${pin || ''}`;
   const topic = 'gw-rm-' + (await sha256Hex('gw-room:' + secretMaterial)).slice(0, 32);
+  currentTopic = topic;
   roomAesKey = await deriveRoomKey(secretMaterial);
 
   const baseUrl = window.location.href.split('#')[0];
@@ -274,7 +287,7 @@ async function joinShortRoom(codeInput, pin = '') {
   appendSystem(`Joined serverless P2P room ${code}. Waiting for WebRTC peers...`);
 
   activeRoom = joinRoom({ appId: APP_ID, relayUrls: DEFAULT_RELAYS, rtcConfig: RTC_CONFIG }, topic);
-  bindRoomHandlers(activeRoom, 'room');
+  bindRoomHandlers(activeRoom, 'room', topic);
 }
 
 async function createShortRoom(pin = '') {
@@ -288,10 +301,16 @@ async function sendMessage() {
   if (!text) return;
 
   const my = window.GW_Identity.getPublicProfile();
+  const innerJson = JSON.stringify({
+    sender: my.username,
+    code: my.code,
+    text,
+    ts: Date.now(),
+  });
   if (mode === 'room') {
     if (!roomAesKey) return;
-    const { ciphertext, iv } = await window.GW_Crypto.encrypt(text, roomAesKey);
-    sendChatAction({ ciphertext, iv, sender: my.username });
+    const { ciphertext, iv } = await window.GW_Crypto.encrypt(innerJson, roomAesKey, currentTopic);
+    sendChatAction({ ciphertext, iv });
     appendMessage(`${my.username} (You)`, text, true);
   } else if (mode === 'dm') {
     if (peerSessions.size === 0) {
@@ -299,7 +318,7 @@ async function sendMessage() {
       return;
     }
     for (const [peerId, sess] of peerSessions.entries()) {
-      const { ciphertext, iv } = await window.GW_Crypto.encrypt(text, sess.aesKey);
+      const { ciphertext, iv } = await window.GW_Crypto.encrypt(innerJson, sess.aesKey, currentTopic);
       sendChatAction({ ciphertext, iv }, peerId);
     }
     appendMessage(`${my.username} (You)`, text, true);
@@ -364,6 +383,63 @@ async function init() {
   });
 }
 
+// Host a true 1-time P2P Burn-After-Read Drop in sender's RAM
+function hostLiveBurnDrop(dropId, encryptedPayload) {
+  const topic = 'gw-pdrop-' + dropId;
+  const room = joinRoom({ appId: APP_ID, relayUrls: DEFAULT_RELAYS, rtcConfig: RTC_CONFIG }, topic);
+  const [sendDrop, onReq] = room.makeAction('pdrop');
+  let burned = false;
+  liveDropRooms.set(dropId, room);
+
+  onReq((_req, peerId) => {
+    if (burned) {
+      sendDrop({ burned: true }, peerId);
+      return;
+    }
+    burned = true;
+    sendDrop({ burned: false, payload: encryptedPayload }, peerId);
+    encryptedPayload = null; // wipe from RAM immediately
+    setTimeout(() => {
+      try { room.leave(); } catch {}
+      liveDropRooms.delete(dropId);
+    }, 1500);
+  });
+}
+
+// Fetch a true 1-time P2P Burn-After-Read Drop from the online sender
+function fetchLiveBurnDrop(dropId, timeoutMs = 15000) {
+  return new Promise((resolve, reject) => {
+    const topic = 'gw-pdrop-' + dropId;
+    const room = joinRoom({ appId: APP_ID, relayUrls: DEFAULT_RELAYS, rtcConfig: RTC_CONFIG }, topic);
+    const [sendReq, onDrop] = room.makeAction('pdrop');
+    let settled = false;
+
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        try { room.leave(); } catch {}
+        reject(new Error('Sender offline or drop timed out.'));
+      }
+    }, timeoutMs);
+
+    room.onPeerJoin((peerId) => {
+      sendReq({ want: true }, peerId);
+    });
+
+    onDrop((msg) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try { room.leave(); } catch {}
+      if (!msg || msg.burned) {
+        reject(new Error('This drop was already burned on first read!'));
+      } else {
+        resolve(msg.payload);
+      }
+    });
+  });
+}
+
 window.GW_P2P = {
   init,
   connectDirectContact,
@@ -372,4 +448,6 @@ window.GW_P2P = {
   sendMessage,
   burnRoom,
   refreshIdentityUi,
+  hostLiveBurnDrop,
+  fetchLiveBurnDrop,
 };

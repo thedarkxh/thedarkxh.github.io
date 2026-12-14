@@ -101,14 +101,16 @@ const GW_Crypto = (() => {
     );
   }
 
-  // Encrypt string with AES-256-GCM
-  async function encrypt(text, key) {
+  // Encrypt string with AES-256-GCM (optional AAD string)
+  async function encrypt(text, key, aad = null) {
     const iv = randomBytes(12); // 96-bit recommended IV for GCM
     const enc = new TextEncoder();
     const data = enc.encode(text);
+    const params = { name: 'AES-GCM', iv };
+    if (aad) params.additionalData = enc.encode(aad);
 
     const ciphertextBuffer = await window.crypto.subtle.encrypt(
-      { name: 'AES-GCM', iv },
+      params,
       key,
       data
     );
@@ -119,13 +121,15 @@ const GW_Crypto = (() => {
     };
   }
 
-  // Decrypt string with AES-256-GCM
-  async function decrypt(ciphertextBase64, ivBase64, key) {
+  // Decrypt string with AES-256-GCM (optional AAD string)
+  async function decrypt(ciphertextBase64, ivBase64, key, aad = null) {
     const iv = base642buf(ivBase64);
     const ciphertext = base642buf(ciphertextBase64);
+    const params = { name: 'AES-GCM', iv };
+    if (aad) params.additionalData = new TextEncoder().encode(aad);
 
     const decryptedBuffer = await window.crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv },
+      params,
       key,
       ciphertext
     );

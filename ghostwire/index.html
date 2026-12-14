@@ -78,7 +78,7 @@
             <label class="form-label">Self-Destruction</label>
             <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; color: var(--text-primary); font-size: 0.9rem; margin-top: 0.25rem;">
               <input type="checkbox" id="drop-burn-read" checked style="accent-color: var(--accent-green); width: 18px; height: 18px;">
-              <span>Burn immediately after first read</span>
+              <span>Burn immediately after first read (Live P2P — keep tab open until read)</span>
             </label>
           </div>
         </div>
@@ -184,7 +184,7 @@
             </div>
           </div>
 
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.75rem; margin-bottom: 0.75rem;">
             <div>
               <label class="form-label" for="id-username-input">Permanent Username</label>
               <div style="display: flex; gap: 0.4rem;">
@@ -214,7 +214,7 @@
         </div>
 
         <!-- Direct P2P Contact Connect + Short Room Code -->
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem;">
           <div style="background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 10px; padding: 1.15rem;">
             <h3 style="font-size: 1.05rem; margin-bottom: 0.4rem; color: var(--accent-cyan);">1. Direct P2P by Contact Code</h3>
             <p style="color: var(--text-secondary); font-size: 0.82rem; margin-bottom: 0.85rem;">
@@ -294,7 +294,7 @@
         Hide messages invisibly inside the least-significant bits of a PNG image. To anyone intercepting, it looks like an ordinary image.
       </p>
 
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.5rem;">
         <!-- Encode Section -->
         <div style="background: var(--bg-tertiary); padding: 1.25rem; border-radius: 10px; border: 1px solid var(--border-color);">
           <h4 style="font-family: var(--font-mono); color: var(--accent-green); margin-bottom: 1rem;">1. Embed Secret in Image</h4>
@@ -302,6 +302,11 @@
           <div class="form-group">
             <label class="form-label" for="stego-text">Secret Text</label>
             <textarea id="stego-text" class="form-control" style="min-height: 90px;" placeholder="Message to conceal inside image..."></textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="stego-hide-pass">Encryption Passphrase (Recommended)</label>
+            <input type="password" id="stego-hide-pass" class="form-control" placeholder="AES-256-GCM passphrase before embedding">
           </div>
 
           <div class="form-group">
@@ -329,6 +334,11 @@
           <div class="form-group">
             <label class="form-label">Upload Stego Image (PNG)</label>
             <input type="file" id="stego-extract-file" accept="image/png" class="form-control" style="font-size: 0.8rem;">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="stego-extract-pass">Decryption Passphrase (If encrypted)</label>
+            <input type="password" id="stego-extract-pass" class="form-control" placeholder="Enter passphrase if image is encrypted">
           </div>
 
           <button id="stego-extract-btn" class="btn btn-secondary" style="border-color: var(--accent-cyan); color: var(--accent-cyan); margin-top: 0.5rem;">

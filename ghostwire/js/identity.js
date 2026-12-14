@@ -190,7 +190,13 @@ const GW_Identity = (() => {
     return buf2b64url(sig);
   }
 
-  async function verifyHello(hello) {
+  async function verifyHello(hello, expectedTopic = '') {
+    if (!hello || typeof hello.ts !== 'number' || Math.abs(Date.now() - hello.ts) > 5 * 60 * 1000) {
+      throw new Error('Stale or replayed handshake timestamp');
+    }
+    if (expectedTopic && hello.topic !== expectedTopic) {
+      throw new Error('Handshake topic mismatch');
+    }
     const expectedCode = await deriveContactCodeFromSpki(hello.ecdsaPubSpki);
     if (expectedCode !== hello.code) {
       throw new Error('Peer contact code does not match ECDSA public key');
@@ -207,6 +213,7 @@ const GW_Identity = (() => {
       code: hello.code,
       ecdsaPubSpki: hello.ecdsaPubSpki,
       ecdhPubSpki: hello.ecdhPubSpki,
+      topic: hello.topic || '',
       ts: hello.ts,
     };
     const ok = await window.crypto.subtle.verify(

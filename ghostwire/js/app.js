@@ -54,7 +54,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 function setupPanicButton() {
   const panicBtn = document.getElementById('panic-btn');
   const triggerPanic = () => {
-    // Shred local memory & redirect
+    if (window.GW_P2P) {
+      try { window.GW_P2P.burnRoom(false); } catch {}
+    }
+    try { sessionStorage.clear(); } catch {}
+    history.replaceState(null, '', window.location.pathname);
     document.body.innerHTML = '<div style="background:#fff;color:#000;padding:2rem;font-family:sans-serif;"><h1>Documentation</h1><p>Loading reference manual...</p></div>';
     window.location.replace('https://en.wikipedia.org/wiki/Special:Random');
   };
@@ -92,6 +96,9 @@ async function handleHashRouting() {
   } else if (params.has('code')) {
     switchTab('tab-burner');
     await window.GW_P2P.joinShortRoom(params.get('code'), params.get('pin') || '');
+  } else if (params.has('pdrop')) {
+    switchTab('tab-drop');
+    await showLiveP2PDropReader(params.get('pdrop'), params.get('key'), params.get('salt'));
   } else if (params.has('sdrop')) {
     switchTab('tab-drop');
     await showServerlessReaderView(params.get('sdrop'), params.get('key'), params.get('salt'));
@@ -174,9 +181,11 @@ function setupDropCreation() {
         };
       }
 
-      // Serverless Zero-Knowledge Hash-Drop Payload (works 100% statically on GitHub Pages)
+      // True 1-time P2P Burn-After-Read vs Stateless Self-Destruct Link
       const ttlSeconds = parseInt(ttlSelect.value, 10) || 3600;
+      const dropId = [...GW_Crypto.randomBytes(12)].map(b => b.toString(16).padStart(2, '0')).join('');
       const payload = {
+        id: dropId,
         c: encrypted.ciphertext,
         i: encrypted.iv,
         s: salt,
@@ -184,11 +193,16 @@ function setupDropCreation() {
         e: Date.now() + ttlSeconds * 1000
       };
 
-      const encodedPayload = GW_Crypto.buf2base64(
-        new TextEncoder().encode(JSON.stringify(payload))
-      ).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-
-      let hashFragment = `sdrop=${encodedPayload}`;
+      let hashFragment = '';
+      if (burnCheckbox.checked && window.GW_P2P) {
+        window.GW_P2P.hostLiveBurnDrop(dropId, payload);
+        hashFragment = `pdrop=${dropId}`;
+      } else {
+        const encodedPayload = GW_Crypto.buf2base64(
+          new TextEncoder().encode(JSON.stringify(payload))
+        ).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        hashFragment = `sdrop=${encodedPayload}`;
+      }
       if (keyUrlParam) {
         hashFragment += `&key=${keyUrlParam}`;
       }
@@ -378,6 +392,140 @@ function triggerShredAnimation() {
   }
 }
 
+function isDropBurnedLocally(dropId) {
+  if (!dropId) return false;
+  try {
+    const list = JSON.parse(localStorage.getItem('gw_burned_drops_v1') || '[]');
+    return Array.isArray(list) && list.includes(dropId);
+  } catch {
+    return false;
+  }
+}
+
+function markDropBurnedLocally(dropId) {
+  if (!dropId) return;
+  try {
+    const list = JSON.parse(localStorage.getItem('gw_burned_drops_v1') || '[]');
+    const next = Array.isArray(list) ? list.slice(-199) : [];
+    if (!next.includes(dropId)) next.push(dropId);
+    localStorage.setItem('gw_burned_drops_v1', JSON.stringify(next));
+  } catch {}
+}
+
+async function showLiveP2PDropReader(dropId, keyParam, saltParam) {
+  const creatorSection = document.getElementById('drop-creator');
+  const readerSection = document.getElementById('drop-reader');
+  if (!creatorSection || !readerSection) return;
+  creatorSection.style.display = 'none';
+  readerSection.style.display = 'block';
+
+  const readerStatus = document.getElementById('reader-status');
+  const readerWarning = document.getElementById('reader-warning');
+  const readerPassBox = document.getElementById('reader-pass-box');
+  const readerPassInput = document.getElementById('reader-pass-input');
+  const readerOpenBtn = document.getElementById('reader-open-btn');
+  const readerContent = document.getElementById('reader-content');
+  const decryptedText = document.getElementById('decrypted-text');
+  const timerDisplay = document.getElementById('burn-countdown');
+  const manualBurnBtn = document.getElementById('manual-burn-btn');
+
+  if (isDropBurnedLocally(dropId)) {
+    readerStatus.innerHTML = '<span style="color:var(--accent-red)">🔥 This drop has already been burned.</span>';
+    readerOpenBtn.style.display = 'none';
+    return;
+  }
+  if (saltParam) readerPassBox.style.display = 'block';
+  readerWarning.innerText = '⚠️ Live P2P Burn-After-Read: Keep sender tab open until opened once, then it is wiped everywhere.';
+
+  readerOpenBtn.onclick = async () => {
+    readerOpenBtn.disabled = true;
+    readerOpenBtn.innerText = 'Fetching & Burning via P2P...';
+    try {
+      const data = await window.GW_P2P.fetchLiveBurnDrop(dropId);
+      await renderAndDecryptDropData(data, keyParam, saltParam, {
+        readerStatus, readerWarning, readerPassBox, readerPassInput, readerOpenBtn, readerContent, decryptedText, timerDisplay, manualBurnBtn
+      });
+    } catch (err) {
+      readerStatus.innerHTML = `<span style="color:var(--accent-red)">❌ ${err.message}</span>`;
+      readerOpenBtn.disabled = false;
+      readerOpenBtn.innerText = 'Open & Decrypt Payload';
+    }
+  };
+}
+
+async function renderAndDecryptDropData(data, keyParam, saltParam, ui) {
+  if (data.e && Date.now() > data.e) {
+    ui.readerStatus.innerHTML = '<span style="color:var(--accent-red)">❌ This encrypted link has expired.</span>';
+    ui.readerOpenBtn.style.display = 'none';
+    return;
+  }
+  if (data.id && isDropBurnedLocally(data.id)) {
+    ui.readerStatus.innerHTML = '<span style="color:var(--accent-red)">🔥 This drop was already burned on this browser.</span>';
+    ui.readerOpenBtn.style.display = 'none';
+    return;
+  }
+
+  let decryptedMessage = null;
+  if (keyParam) {
+    const key = await GW_Crypto.importKey(keyParam);
+    decryptedMessage = await GW_Crypto.decrypt(data.c, data.i, key);
+  } else {
+    const enteredPass = ui.readerPassInput.value.trim();
+    if (!enteredPass) {
+      alert('This drop is password protected. Please enter the password.');
+      ui.readerOpenBtn.disabled = false;
+      ui.readerOpenBtn.innerText = 'Open & Decrypt Payload';
+      return;
+    }
+    let success = false;
+    try {
+      const saltBytes = GW_Crypto.base642buf(data.s || decodeURIComponent(saltParam));
+      const derivedKey = await GW_Crypto.deriveKey(enteredPass, saltBytes);
+      decryptedMessage = await GW_Crypto.decrypt(data.c, data.i, derivedKey);
+      success = true;
+    } catch {
+      if (data.d) {
+        try {
+          const decoyObj = JSON.parse(data.d);
+          const decoySaltBytes = GW_Crypto.base642buf(decoyObj.salt);
+          const decoyKey = await GW_Crypto.deriveKey(enteredPass, decoySaltBytes);
+          decryptedMessage = await GW_Crypto.decrypt(decoyObj.ciphertext, decoyObj.iv, decoyKey);
+          success = true;
+        } catch {}
+      }
+    }
+    if (!success) {
+      alert('Incorrect password.');
+      ui.readerOpenBtn.disabled = false;
+      ui.readerOpenBtn.innerText = 'Open & Decrypt Payload';
+      return;
+    }
+  }
+
+  if (data.id) markDropBurnedLocally(data.id);
+  history.replaceState(null, '', window.location.pathname + window.location.search);
+  ui.readerWarning.style.display = 'none';
+  ui.readerOpenBtn.style.display = 'none';
+  ui.readerPassBox.style.display = 'none';
+  ui.readerContent.style.display = 'block';
+  ui.decryptedText.innerText = decryptedMessage;
+
+  let timeLeft = 60;
+  const interval = setInterval(() => {
+    timeLeft--;
+    if (ui.timerDisplay) ui.timerDisplay.innerText = `Auto-shredding view in: ${timeLeft}s`;
+    if (timeLeft <= 0) {
+      clearInterval(interval);
+      triggerShredAnimation();
+    }
+  }, 1000);
+
+  ui.manualBurnBtn.onclick = () => {
+    clearInterval(interval);
+    triggerShredAnimation();
+  };
+}
+
 async function showServerlessReaderView(encodedPayload, keyParam, saltParam) {
   const creatorSection = document.getElementById('drop-creator');
   const readerSection = document.getElementById('drop-reader');
@@ -402,89 +550,32 @@ async function showServerlessReaderView(encodedPayload, keyParam, saltParam) {
     const rawBuf = GW_Crypto.base642buf(b64);
     const data = JSON.parse(new TextDecoder().decode(rawBuf));
 
+    if (data.id && isDropBurnedLocally(data.id)) {
+      readerStatus.innerHTML = '<span style="color:var(--accent-red)">🔥 This drop has already been burned on this browser.</span>';
+      readerOpenBtn.style.display = 'none';
+      return;
+    }
+
     if (data.e && Date.now() > data.e) {
       readerStatus.innerHTML = '<span style="color:var(--accent-red)">❌ This encrypted link has expired.</span>';
       readerOpenBtn.style.display = 'none';
       return;
     }
 
-    const drop = {
-      ciphertext: data.c,
-      iv: data.i,
-      salt: data.s || null,
-      decoyCiphertext: data.d || null,
-    };
-
-    if (drop.salt || saltParam) {
+    if (data.s || saltParam) {
       readerPassBox.style.display = 'block';
     }
     readerWarning.innerText = data.e
-      ? `Zero-server link • Expires in ${Math.max(1, Math.round((data.e - Date.now()) / 60000))} min.`
-      : 'Zero-server encrypted drop ready.';
+      ? `Stateless link • Burns from this browser on open; expires in ${Math.max(1, Math.round((data.e - Date.now()) / 60000))} min.`
+      : 'Stateless encrypted drop ready.';
 
     readerOpenBtn.onclick = async () => {
       readerOpenBtn.disabled = true;
       readerOpenBtn.innerText = 'Decrypting...';
-      let decryptedMessage = null;
       try {
-        if (keyParam) {
-          const key = await GW_Crypto.importKey(keyParam);
-          decryptedMessage = await GW_Crypto.decrypt(drop.ciphertext, drop.iv, key);
-        } else {
-          const enteredPass = readerPassInput.value.trim();
-          if (!enteredPass) {
-            alert('This drop is password protected. Please enter the password.');
-            readerOpenBtn.disabled = false;
-            readerOpenBtn.innerText = 'Open & Decrypt Payload';
-            return;
-          }
-          let success = false;
-          try {
-            const saltBytes = GW_Crypto.base642buf(drop.salt || decodeURIComponent(saltParam));
-            const derivedKey = await GW_Crypto.deriveKey(enteredPass, saltBytes);
-            decryptedMessage = await GW_Crypto.decrypt(drop.ciphertext, drop.iv, derivedKey);
-            success = true;
-          } catch {
-            if (drop.decoyCiphertext) {
-              try {
-                const decoyObj = JSON.parse(drop.decoyCiphertext);
-                const decoySaltBytes = GW_Crypto.base642buf(decoyObj.salt);
-                const decoyKey = await GW_Crypto.deriveKey(enteredPass, decoySaltBytes);
-                decryptedMessage = await GW_Crypto.decrypt(decoyObj.ciphertext, decoyObj.iv, decoyKey);
-                success = true;
-              } catch {}
-            }
-          }
-          if (!success) {
-            alert('Incorrect password.');
-            readerOpenBtn.disabled = false;
-            readerOpenBtn.innerText = 'Open & Decrypt Payload';
-            return;
-          }
-        }
-
-        // Wipe fragment from URL bar immediately on open
-        history.replaceState(null, '', window.location.pathname + window.location.search);
-        readerWarning.style.display = 'none';
-        readerOpenBtn.style.display = 'none';
-        readerPassBox.style.display = 'none';
-        readerContent.style.display = 'block';
-        decryptedText.innerText = decryptedMessage;
-
-        let timeLeft = 60;
-        const interval = setInterval(() => {
-          timeLeft--;
-          if (timerDisplay) timerDisplay.innerText = `Auto-shredding view in: ${timeLeft}s`;
-          if (timeLeft <= 0) {
-            clearInterval(interval);
-            triggerShredAnimation();
-          }
-        }, 1000);
-
-        manualBurnBtn.onclick = () => {
-          clearInterval(interval);
-          triggerShredAnimation();
-        };
+        await renderAndDecryptDropData(data, keyParam, saltParam, {
+          readerStatus, readerWarning, readerPassBox, readerPassInput, readerOpenBtn, readerContent, decryptedText, timerDisplay, manualBurnBtn
+        });
       } catch (err) {
         alert('Decryption failed: ' + err.message);
         readerOpenBtn.disabled = false;
@@ -602,7 +693,8 @@ function setupSteganography() {
 
     try {
       const file = hideImageInput.files[0] || null;
-      const dataUrl = await GW_Stego.hideSecret(text, file);
+      const pass = document.getElementById('stego-hide-pass')?.value || '';
+      const dataUrl = await GW_Stego.hideSecret(text, file, pass);
 
       downloadLink.href = dataUrl;
       downloadLink.download = 'covert_carrier.png';
@@ -631,7 +723,8 @@ function setupSteganography() {
     extractBtn.innerText = 'Scanning pixels...';
 
     try {
-      const extracted = await GW_Stego.extractSecret(file);
+      const pass = document.getElementById('stego-extract-pass')?.value || '';
+      const extracted = await GW_Stego.extractSecret(file, pass);
       extractResult.innerText = extracted;
       extractResultBox.classList.remove('hidden');
       extractBtn.disabled = false;

@@ -55,8 +55,8 @@ const GW_Stego = (() => {
     });
   }
 
-  // Hide secret into an image
-  async function hideSecret(secretText, imageFile = null) {
+  // Hide secret into an image (encrypted with AES-256-GCM if passphrase provided)
+  async function hideSecret(secretText, imageFile = null, passphrase = '') {
     let canvas;
     if (imageFile) {
       canvas = await fileToCanvas(imageFile);
@@ -64,13 +64,35 @@ const GW_Stego = (() => {
       canvas = generateSyntheticCarrier(800, 600);
     }
 
-    return GW_Crypto.embedInCanvas(canvas, secretText);
+    let payload = secretText;
+    if (passphrase) {
+      const salt = GW_Crypto.randomBytes(16);
+      const key = await GW_Crypto.deriveKey(passphrase, salt);
+      const enc = await GW_Crypto.encrypt(secretText, key);
+      payload = 'ENC1:' + JSON.stringify({
+        c: enc.ciphertext,
+        i: enc.iv,
+        s: GW_Crypto.buf2base64(salt),
+      });
+    }
+
+    return GW_Crypto.embedInCanvas(canvas, payload);
   }
 
-  // Extract secret from an image
-  async function extractSecret(imageFile) {
+  // Extract secret from an image (decrypts ENC1 payloads with passphrase)
+  async function extractSecret(imageFile, passphrase = '') {
     const canvas = await fileToCanvas(imageFile);
-    return GW_Crypto.extractFromCanvas(canvas);
+    const raw = GW_Crypto.extractFromCanvas(canvas);
+    if (raw.startsWith('ENC1:')) {
+      if (!passphrase) {
+        throw new Error('This stego image is encrypted. Enter the passphrase to decrypt.');
+      }
+      const obj = JSON.parse(raw.slice(5));
+      const salt = GW_Crypto.base642buf(obj.s);
+      const key = await GW_Crypto.deriveKey(passphrase, salt);
+      return await GW_Crypto.decrypt(obj.c, obj.i, key);
+    }
+    return raw;
   }
 
   return {
